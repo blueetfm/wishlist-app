@@ -17,19 +17,6 @@
   }
 }
 
-.page__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-}
-
-.page__logo,
-.page__auth {
-  display: flex;
-  align-items: center;
-}
-
 .page__content {
   display: grid;
   grid-template-columns: 1fr;
@@ -150,6 +137,11 @@
   .page__input-row {
     flex-direction: row;
   }
+}
+
+.page__token-error {
+  font-size: 0.8125rem;
+  color: #b3261e;
 }
 
 .page__input {

@@ -4,6 +4,7 @@ import "./globals.css";
 import "./layout.css";
 import patternImg from "../../public/pattern.png"
 import { BasicPage } from "@/components/basic-page/basic-page";
+import { AuthProvider } from "@/hooks/Auth";
 
 const playfairDisplay = Playfair_Display({
   subsets: ["latin"],
@@ -34,9 +35,11 @@ export default function RootLayout({
         <script src="https://accounts.google.com/gsi/client" async></script>
       </head>
       <body style={bgStyle} className={`app-body ${playfairDisplay.variable}`}>
-        <BasicPage>
-          {children}
-        </BasicPage>
+        <AuthProvider>
+          <BasicPage>
+            {children}
+          </BasicPage>
+        </AuthProvider>
       </body>
     </html>
   );

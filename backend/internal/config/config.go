@@ -7,7 +7,7 @@ import (
 	"errors"
 	"os"
 	"strings"
-	
+
 	// this will automatically load your .env file:
 	_ "github.com/joho/godotenv/autoload"
 )
@@ -18,6 +18,7 @@ type Config struct {
 	DatabaseURL     string
 	SupabaseURL     string
 	SupabaseJWKSURL string
+	AllowedOrigins  []string
 }
 
 // LoadConfig reads configuration from environment variables (populated from
@@ -29,6 +30,7 @@ func LoadConfig() (*Config, error) {
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
 		SupabaseURL:     os.Getenv("SUPABASE_URL"),
 		SupabaseJWKSURL: os.Getenv("SUPABASE_JWKS_URL"),
+		AllowedOrigins:  splitAndTrim(getEnv("ALLOWED_ORIGINS", "http://localhost:3000")),
 	}
 
 	if cfg.DatabaseURL == "" {
@@ -50,4 +52,16 @@ func getEnv(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// splitAndTrim splits a comma-separated list and trims whitespace from each entry.
+func splitAndTrim(value string) []string {
+	parts := strings.Split(value, ",")
+	result := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			result = append(result, p)
+		}
+	}
+	return result
 }

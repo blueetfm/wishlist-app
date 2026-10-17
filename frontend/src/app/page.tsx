@@ -1,25 +1,75 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import WishlistItem from "@/components/wishlist-item/wishlist-item-detail";
-import { AuthButton } from "@/components/auth-button/auth-button";
 import { StylizedButton } from "@/components/ui/stylized-button";
+import { useHeaderActions } from "@/components/basic-page/basic-page";
 import fujifilmImg from '../assets/fujifilm.webp';
 import "./page.css";
+import { useAuth } from "@/hooks/Auth";
+import { API_BASE_URL } from "@/config/api"
 
 export default function Page() {
+  const { session, signingIn, signInWithGoogle, signOut } = useAuth();
+  const router = useRouter();
+  const [shareToken, setShareToken] = useState("");
+  const [isResolvingToken, setIsResolvingToken] = useState(false);
+  const [tokenError, setTokenError] = useState<string | null>(null);
+  // Tracks the in-flight lookup so a newer action can cancel a stale one.
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Abort any pending lookup if the user navigates away mid-request.
+  useEffect(() => {
+    return () => abortControllerRef.current?.abort();
+  }, []);
+
+  const handleShareToken = async (e: React.FormEvent) => {
+    // 1. call the backend
+    const response = await fetch(`${API_BASE_URL}/shared/${shareToken}`)
+    
+    // 2. handle errors
+    if (!response.ok) {
+
+    }
+
+    // 3. pass data to new page
+    return
+  };
+
+  const handleViewMyWishlists = () => {
+    if (session) {
+      router.push("/wishlists")
+      return;
+    }
+
+    signInWithGoogle(`${window.location.origin}/wishlists`)
+  }
+  const handleCreateWishlist = () => {
+    if (session) {
+      router.push("/wishlists");
+      return;
+    }
+
+    signInWithGoogle(`${window.location.origin}/wishlists`);
+  }
+
+  // Lift these header buttons into the parent header layout
+  useHeaderActions(
+    useMemo(() => (
+      <>
+        <StylizedButton size="sm" onClick={handleViewMyWishlists} disabled={isResolvingToken}>
+          My Wishlists
+        </StylizedButton>
+        <StylizedButton size="sm" onClick={session ? signOut : () => signInWithGoogle()} disabled={isResolvingToken}>
+          {session ? "Sign Out" : signingIn ? "Signing you in..." : "Sign In"}
+        </StylizedButton>
+      </>
+    ), [session, signingIn, isResolvingToken])
+  );
+
   return (
       <main className="page">
-        
-        {/* Top Navigation Bar inside the rounded rectangle */}
-        <header className="page__header">
-          {/* Top Left: Logo */}
-          <div className="page__logo">
-            <Image src="/logo-name.png" alt="Logo" width={125} height={125}  />
-          </div>
-          {/* Top Right: Auth Button */}
-          <div className="page__auth">
-            <AuthButton />
-          </div>
-        </header>
 
         {/* Main Content Split */}
         <div className="page__content">
@@ -56,7 +106,8 @@ export default function Page() {
                 variant="solid"
                 size="default"
                 className="page__create-button"
-                // onClick={handleCreateWishlist}
+                onClick={handleCreateWishlist}
+                disabled={isResolvingToken}
               >
                 Create a Wishlist
               </StylizedButton>
@@ -68,9 +119,7 @@ export default function Page() {
               </div>
 
               {/* Guest Share Token Entry */}
-              <form 
-              // onSubmit={handleViewWishlist} 
-              className="page__form">
+              <form onSubmit={handleShareToken} className="page__form">
                 <label htmlFor="token" className="page__label">
                   View someone's wishlist
                 </label>
@@ -78,15 +127,17 @@ export default function Page() {
                   <input
                     id="token"
                     type="text"
-                    // value={shareToken}
-                    // onChange={(e) => setShareToken(e.target.value)}
+                    value={shareToken}
+                    onChange={(e) => setShareToken(e.target.value)}
                     placeholder="Enter share token or URL..."
                     className="page__input"
+                    disabled={isResolvingToken}
                   />
-                  <StylizedButton type="submit" className="page__view-button">
-                    View
+                  <StylizedButton type="submit" className="page__view-button" disabled={isResolvingToken}>
+                    {isResolvingToken ? "Loading..." : "View"}
                   </StylizedButton>
                 </div>
+                {tokenError && <p className="page__token-error">{tokenError}</p>}
               </form>
               
             </div>

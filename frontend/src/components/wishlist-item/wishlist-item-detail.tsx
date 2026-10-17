@@ -1,7 +1,7 @@
 "use client"
 
 import React from "react";
-import { useIsMobile } from "../../lib/is-mobile"
+import { useIsMobile } from "../../hooks/isMobile"
 import Giftbox from "../gift-box/gift-box"
 import ItemDescription from "./item-description"
 import CommentNode from "../comment/comment-node"

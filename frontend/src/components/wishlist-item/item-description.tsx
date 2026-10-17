@@ -1,7 +1,7 @@
 "use client"
 
 import React from "react"
-import { useIsMobile } from "../../lib/is-mobile"
+import { useIsMobile } from "../../hooks/isMobile"
 import CommentNode from "../comment/comment-node"
 import "./item-description.css"
 

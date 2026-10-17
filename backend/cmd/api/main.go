@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/MicahParks/keyfunc/v3"
+	"github.com/rs/cors"
 
 	"github.com/blueetfm/wishlist-app/backend/internal/comment"
 	"github.com/blueetfm/wishlist-app/backend/internal/config"
@@ -57,9 +58,16 @@ func main() {
 
 	mux := routes.NewRouter(deps)
 
+	corsHandler := cors.New(cors.Options{
+		AllowedOrigins:   cfg.AllowedOrigins,
+		AllowedMethods:   []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete},
+		AllowedHeaders:   []string{"Authorization", "Content-Type", "Idempotency-Key"},
+		AllowCredentials: true,
+	})
+
 	srv := &http.Server{
 		Addr:         ":" + cfg.Port,
-		Handler:      mux,
+		Handler:      corsHandler.Handler(mux),
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 15 * time.Second,
 		IdleTimeout:  60 * time.Second,
