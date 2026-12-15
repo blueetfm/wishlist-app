@@ -18,6 +18,7 @@ func NewHandler(service *Service) *Handler {
 }
 
 // Get handles GET /api/v1/wishlists/{wishlistId}/share.
+// ALlows user to fetch a share token for one of their wishlists
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	userID, ok := middleware.UserID(r.Context())
 	if !ok {
@@ -34,6 +35,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 // Create handles POST /api/v1/wishlists/{wishlistId}/share.
+// creates a share token
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	userID, ok := middleware.UserID(r.Context())
 	if !ok {
@@ -50,6 +52,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 // Delete handles DELETE /api/v1/wishlists/{wishlistId}/share.
+// turns off sharing for a wishlist, revokes access for most recent share token
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID, ok := middleware.UserID(r.Context())
 	if !ok {

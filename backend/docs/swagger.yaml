@@ -77,19 +77,17 @@ paths:
     get:
       tags: [wishlists]
       summary: Get a wishlist by id
-      description: >
-        Retrieves a specific wishlist owned by the authenticated user,
-        including all child items, 1-to-1 claims, and split interests.
+      description: Retrieves a specific wishlist owned by the authenticated user.
       operationId: getWishlist
       parameters:
         - $ref: "#/components/parameters/WishlistId"
       responses:
         "200":
-          description: The wishlist with its items, claims, and split interests
+          description: The wishlist
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/WishlistDetail"
+                $ref: "#/components/schemas/Wishlist"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -100,7 +98,9 @@ paths:
     put:
       tags: [wishlists]
       summary: Update a wishlist
-      description: Updates the wishlist title or description.
+      description: >
+        Updates the wishlist title, description, or hide_claims_from_owner
+        setting. Omitted fields are left unchanged.
       operationId: updateWishlist
       parameters:
         - $ref: "#/components/parameters/WishlistId"
@@ -178,10 +178,14 @@ paths:
       summary: List comments on a wishlist
       description: >
         Retrieves all nested (threaded) comments associated with a specific
-        wishlist, omitting item-specific comments.
+        wishlist, omitting item-specific comments. Allowed for the wishlist
+        owner, or for anyone presenting the wishlist's current share token in
+        `X-Share-Token` while sharing is enabled. Authors of anonymous
+        comments are hidden from everyone.
       operationId: listWishlistComments
       parameters:
         - $ref: "#/components/parameters/WishlistId"
+        - $ref: "#/components/parameters/ShareToken"
       responses:
         "200":
           description: Threaded comments for the wishlist
@@ -194,13 +198,16 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
-          $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NoShareAccess"
 
   /wishlists/{wishlistId}/items/{itemId}:
     get:
       tags: [items]
       summary: Get an item by id
-      description: Retrieves a specific item within a wishlist owned by the authenticated user.
+      description: >
+        Retrieves a specific item within a wishlist owned by the authenticated
+        user. If the wishlist has hide_claims_from_owner enabled, `claim` is
+        null and `split_interests` is empty.
       operationId: getItem
       parameters:
         - $ref: "#/components/parameters/WishlistId"
@@ -269,11 +276,15 @@ paths:
     get:
       tags: [comments]
       summary: List comments on an item
-      description: Retrieves all nested (threaded) comments associated with a specific item.
+      description: >
+        Retrieves all nested (threaded) comments associated with a specific
+        item. Same access rules as listing wishlist comments: the wishlist
+        owner, or a caller presenting the current share token.
       operationId: listItemComments
       parameters:
         - $ref: "#/components/parameters/WishlistId"
         - $ref: "#/components/parameters/ItemId"
+        - $ref: "#/components/parameters/ShareToken"
       responses:
         "200":
           description: Threaded comments for the item
@@ -286,19 +297,22 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
-          $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NoShareAccess"
 
   /wishlists/{wishlistId}/items/{itemId}/claim:
     post:
       tags: [items]
       summary: Claim an item
       description: >
-        Executes a strict 1-to-1 claim for the authenticated user. Fails with
-        409 Conflict if the item is already claimed by someone else.
+        Executes a strict 1-to-1 claim for the authenticated user. Requires
+        the wishlist's current share token in `X-Share-Token`. The wishlist
+        owner cannot claim their own items. Fails with 409 Conflict if the
+        item is already claimed by someone else.
       operationId: claimItem
       parameters:
         - $ref: "#/components/parameters/WishlistId"
         - $ref: "#/components/parameters/ItemId"
+        - $ref: "#/components/parameters/ShareToken"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: false
@@ -315,8 +329,10 @@ paths:
                 $ref: "#/components/schemas/Claim"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/OwnerNotAllowed"
         "404":
-          $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NoShareAccess"
         "409":
           description: Item is already claimed
           content:
@@ -328,21 +344,29 @@ paths:
       tags: [items]
       summary: Unclaim an item
       description: >
-        Unclaims the item. The backend verifies the requester is the same
-        user who made the claim.
+        Unclaims the item. Requires the wishlist's current share token in
+        `X-Share-Token`. The backend verifies the requester is the same user
+        who made the claim.
       operationId: unclaimItem
       parameters:
         - $ref: "#/components/parameters/WishlistId"
         - $ref: "#/components/parameters/ItemId"
+        - $ref: "#/components/parameters/ShareToken"
       responses:
         "204":
           description: Claim removed
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          description: >
+            The caller is the wishlist owner, or the claim belongs to another
+            user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
-          $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NoShareAccess"
 
   /wishlists/{wishlistId}/items/{itemId}/split:
     post:
@@ -350,12 +374,15 @@ paths:
       summary: Register split interest in an item
       description: >
         Adds the authenticated user's handle to the "interested to split"
-        pool for an item. Fails if this user has already expressed interest
-        on this item. No fractional amounts are tracked.
+        pool for an item. Requires the wishlist's current share token in
+        `X-Share-Token`. The wishlist owner cannot register interest in their
+        own items. Fails if this user has already expressed interest on this
+        item. No fractional amounts are tracked.
       operationId: registerSplitInterest
       parameters:
         - $ref: "#/components/parameters/WishlistId"
         - $ref: "#/components/parameters/ItemId"
+        - $ref: "#/components/parameters/ShareToken"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -372,8 +399,10 @@ paths:
                 $ref: "#/components/schemas/SplitInterestEntry"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/OwnerNotAllowed"
         "404":
-          $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NoShareAccess"
         "409":
           description: This user has already expressed interest on this item
           content:
@@ -384,18 +413,23 @@ paths:
     delete:
       tags: [items]
       summary: Remove split interest in an item
-      description: Removes the authenticated user's handle from the split pool.
+      description: >
+        Removes the authenticated user's handle from the split pool. Requires
+        the wishlist's current share token in `X-Share-Token`.
       operationId: removeSplitInterest
       parameters:
         - $ref: "#/components/parameters/WishlistId"
         - $ref: "#/components/parameters/ItemId"
+        - $ref: "#/components/parameters/ShareToken"
       responses:
         "204":
           description: Split interest removed
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/OwnerNotAllowed"
         "404":
-          $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NoShareAccess"
 
   /embed:
     post:
@@ -446,9 +480,14 @@ paths:
       description: >
         Creates a comment. Must include either a `wishlistId` or an `itemId`
         (exactly one). Can optionally include a `parentId` to thread the
-        comment as a reply.
+        comment as a reply; the parent must be on the same wishlist or item.
+        Set `isAnonymous` to hide the author from other users. Allowed for
+        the wishlist owner, or for anyone presenting the current share token
+        in `X-Share-Token`. Rate limited per user (bursts of 5, then 1 every
+        10 seconds, shared with comment edits).
       operationId: createComment
       parameters:
+        - $ref: "#/components/parameters/ShareToken"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -464,7 +503,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/Comment"
         "400":
-          description: Request must include exactly one of wishlistId or itemId
+          description: >
+            Invalid request: content is blank or longer than 2000 characters,
+            the request doesn't include exactly one of wishlistId or itemId,
+            or the parent comment doesn't exist or is on a different wishlist
+            or item.
           content:
             application/json:
               schema:
@@ -472,21 +515,21 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
-          $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/NoShareAccess"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /comments/{commentId}:
     put:
       tags: [comments]
       summary: Update a comment
-      description: Updates the content of a comment owned by the authenticated user.
+      description: >
+        Updates the content of a comment owned by the authenticated user.
+        Deleted comments can't be edited. Rate limited together with comment
+        creation.
       operationId: updateComment
       parameters:
-        - name: commentId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
+        - $ref: "#/components/parameters/CommentId"
       requestBody:
         required: true
         content:
@@ -500,12 +543,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Comment"
+        "400":
+          description: Content is blank or longer than 2000 characters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
-          $ref: "#/components/responses/NotFound"
+          description: Comment doesn't exist or was deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+    delete:
+      tags: [comments]
+      summary: Delete a comment
+      description: >
+        Deletes a comment. Allowed for the comment's author and for the owner
+        of the wishlist it's on (including anonymous comments), so owners can
+        moderate their lists. A comment with no replies is removed. A comment
+        with replies is kept as a tombstone (empty content, is_deleted true)
+        so its replies stay threaded.
+      operationId: deleteComment
+      parameters:
+        - $ref: "#/components/parameters/CommentId"
+      responses:
+        "204":
+          description: Comment deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Caller is neither the author nor the wishlist owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Comment doesn't exist or was already deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /wishlists/{wishlistId}/share:
     get:
@@ -589,7 +674,12 @@ paths:
         statuses, and split interests. No authentication required, but if
         the caller sends a valid bearer token, their claims and split
         interests are still annotated with is_mine instead of being resolved
-        as an anonymous guest.
+        as an anonymous guest. Only guest-safe wishlist fields are returned
+        (no owner id or owner settings). If the caller is the owner and
+        hide_claims_from_owner is enabled, claims and split interests are
+        omitted. Clients should send this share token as `X-Share-Token` on
+        follow-up claim, split-interest and comment requests. Returns 404 if
+        the token is not the wishlist's current token or sharing is off.
       operationId: getSharedWishlist
       security: []
       parameters:
@@ -606,7 +696,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SharedWishlist"
+                $ref: "#/components/schemas/GuestWishlistDetail"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -631,6 +721,28 @@ components:
       name: itemId
       in: path
       required: true
+      schema:
+        type: string
+        format: uuid
+
+    CommentId:
+      name: commentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    ShareToken:
+      name: X-Share-Token
+      in: header
+      required: false
+      description: >-
+        The share token the caller opened the wishlist with (from
+        /shared/{shareToken}). Required for guests; must be the wishlist's
+        current token while sharing is enabled, so links revoked before a
+        re-share stop working. Not needed by the wishlist owner where owners
+        are allowed.
       schema:
         type: string
         format: uuid
@@ -661,6 +773,31 @@ components:
             $ref: "#/components/schemas/Error"
     NotFound:
       description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NoShareAccess:
+      description: >
+        Resource not found, or the caller has no access: X-Share-Token is
+        missing, not the wishlist's current share token, or sharing is off.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    OwnerNotAllowed:
+      description: The wishlist owner can't claim or split their own items
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TooManyRequests:
+      description: Rate limit exceeded; retry after the given number of seconds
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying
+          schema:
+            type: integer
       content:
         application/json:
           schema:
@@ -723,15 +860,26 @@ components:
           type: string
           format: date-time
 
-    WishlistDetail:
-      allOf:
-        - $ref: "#/components/schemas/Wishlist"
-        - type: object
-          properties:
-            items:
-              type: array
-              items:
-                $ref: "#/components/schemas/Item"
+    GuestWishlistDetail:
+      type: object
+      description: >
+        Guest-safe view of a shared wishlist and its items, returned by
+        /shared/{shareToken}. Omits the owner's id and settings.
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        share_token:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
 
     CreateItemRequest:
       type: object
@@ -807,9 +955,16 @@ components:
           description: User-uploaded product photo, takes precedence over embed_data.image_url
         claim:
           nullable: true
-          $ref: "#/components/schemas/Claim"
+          description: >-
+            Null if unclaimed, or if the viewer is the owner and
+            hide_claims_from_owner is enabled.
+          allOf:
+            - $ref: "#/components/schemas/Claim"
         split_interests:
           type: array
+          description: >-
+            Empty if the viewer is the owner and hide_claims_from_owner is
+            enabled.
           items:
             $ref: "#/components/schemas/SplitInterestEntry"
         created_at:
@@ -913,9 +1068,20 @@ components:
         parentId:
           type: string
           format: uuid
-          description: Optional parent comment id to thread this comment as a reply
+          description: >-
+            Optional parent comment id to thread this comment as a reply.
+            Must be on the same wishlist or item as this comment.
         content:
           type: string
+          minLength: 1
+          maxLength: 2000
+          description: Must not be blank. Length is counted in characters.
+        isAnonymous:
+          type: boolean
+          default: false
+          description: >-
+            Hide the author from everyone else, including the wishlist owner.
+            The author still sees is_mine on it.
 
     UpdateCommentRequest:
       type: object
@@ -923,6 +1089,9 @@ components:
       properties:
         content:
           type: string
+          minLength: 1
+          maxLength: 2000
+          description: Must not be blank. Length is counted in characters.
 
     Comment:
       type: object
@@ -947,6 +1116,9 @@ components:
           format: uuid
         content:
           type: string
+        is_anonymous:
+          type: boolean
+          description: Whether the author is hidden from other users when listing.
         created_at:
           type: string
           format: date-time
@@ -965,6 +1137,29 @@ components:
           format: uuid
         content:
           type: string
+          description: Empty if the comment was deleted.
+        author_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: >-
+            Null if the comment is anonymous or deleted, for every viewer
+            (including the author and the wishlist owner).
+        is_anonymous:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        is_mine:
+          type: boolean
+          description: >-
+            True if the requesting user wrote this comment, including
+            anonymous ones. Always false for deleted comments.
+        is_deleted:
+          type: boolean
+          description: >-
+            True for a tombstone: a deleted comment kept only so its replies
+            stay threaded.
         children:
           type: array
           description: Nested threaded replies to this comment
@@ -981,10 +1176,6 @@ components:
         is_active:
           type: boolean
           description: Whether this token currently resolves publicly
-
-    SharedWishlist:
-      allOf:
-        - $ref: "#/components/schemas/WishlistDetail"
 
     Error:
       type: object

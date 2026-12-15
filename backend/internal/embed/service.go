@@ -72,8 +72,8 @@ func (s *Service) Fetch(ctx context.Context, rawURL string) (*EmbedResponse, err
 		return nil, fmt.Errorf("%w: status %d", apperr.ErrUpstreamUnavailable, resp.StatusCode)
 	}
 
-	// opengraph.New creates a new OpenGraph struct with specified URL
-	// use this instead of opengraph.Fetch so that we can impose a size limit to the fetch
+	// New + Parse (not opengraph.Fetch) so s.client's SSRF-hardened timeout/redirect checks are used,
+	// and the body below can be size-limited instead of read unbounded.
 	og := opengraph.New(parsed.String())
 	og.Intent.Strict = true // only trust <meta property="og:*">, to match documented ErrNoMetadata contract
 	if err := og.Parse(io.LimitReader(resp.Body, maxBodyBytes)); err != nil {
