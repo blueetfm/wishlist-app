@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { StylizedButton } from "@/components/ui/stylized-button";
@@ -18,8 +18,14 @@ export default function Page() {
     const router = useRouter();
     const [wishlists, setWishlists] = useState<Wishlist[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [isCreating, setIsCreating] = useState(false);
 
-    // 1. Fetch available wishlists from backend
+    // 1. use a ref to generate an idempotency key once per click
+    // refs survives re-renders, and it doesn't trigger unnecssary re-renders
+    const isCreatingRef = useRef(false);
+    const idempotencyKeyRef = useRef<string | null>(null);
+
+    // 2. Fetch available wishlists from backend
     const fetchMyWishlists = async() => {
         try {
             const response = await fetch(`${API_BASE_URL}/wishlists/me`, {
@@ -44,16 +50,32 @@ export default function Page() {
 
     // 2. Create a new wishlist
     const handleCreateWishlist = async () => {
+        // a. Ignore clicks while a create is already in flight (double clicks)
+        if (isCreatingRef.current) {
+            return;
+        }
+        isCreatingRef.current = true;
+        setIsCreating(true);
+        
+        // assign value only if its null or undefined
+        idempotencyKeyRef.current ??= crypto.randomUUID();
+
         try {
             const response = await fetch(`${API_BASE_URL}/wishlists`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
                     Authorization: `Bearer ${session?.access_token}`,
-                    "Idempotency-Key": crypto.randomUUID(),
+                    "Idempotency-Key": idempotencyKeyRef.current,
                 },
                 body: JSON.stringify({ title: "Untitled Wishlist", description: "" }),
             });
+
+            // c. Remove the key if it was a success or any other error that is not a 409 conflictA definite answer ends this action, so the next click is a new
+            // 409 conflict means the same key is still in flight, so keep it            
+            if (response.ok || (response.status >= 400 && response.status < 500 && response.status !== 409)) {
+                idempotencyKeyRef.current = null;
+            }
 
             if (!response.ok) {
                 throw new Error(`HTTP error! Status: ${response.status}`);
@@ -63,6 +85,10 @@ export default function Page() {
             router.push(`/wishlists/${created.id}`);
         } catch (error) {
             console.error(error);
+        } finally {
+            // free to start another request
+            isCreatingRef.current = false;
+            setIsCreating(false);
         }
     }
 
@@ -93,6 +119,7 @@ export default function Page() {
                         <button
                             className="page__create-button"
                             onClick={handleCreateWishlist}
+                            disabled={isCreating}
                             aria-label="Create a new wishlist"
                         >
                             <Plus strokeWidth={1.5} />
@@ -100,7 +127,7 @@ export default function Page() {
                     </div>
                 : <div className="page__title-row">
                     <h1 className="page__heading">My Wishlists</h1>
-                    <StylizedButton variant="solid" size="sm" onClick={handleCreateWishlist}>
+                    <StylizedButton variant="solid" size="sm" onClick={handleCreateWishlist} disabled={isCreating}>
                         + Create a new wishlist
                     </StylizedButton>
                 </div>
@@ -119,7 +146,7 @@ export default function Page() {
                         <p className="page__empty-subtext">
                             You don&apos;t have any wishlists yet.
                         </p>
-                        <StylizedButton variant="solid" onClick={handleCreateWishlist}>
+                        <StylizedButton variant="solid" onClick={handleCreateWishlist} disabled={isCreating}>
                             Create your first wishlist
                         </StylizedButton>
                     </div>
