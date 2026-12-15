@@ -12,6 +12,11 @@ var (
 	ErrConflict  = errors.New("resource already exists")
 )
 
+// Sentinel errors specific to comments.
+var (
+	ErrInvalidParent = errors.New("parent comment is not in the same thread")
+)
+
 // Sentinel errors specific to embed scraping.
 var (
 	ErrInvalidURL          = errors.New("invalid or disallowed url")

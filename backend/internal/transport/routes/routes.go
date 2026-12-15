@@ -41,7 +41,7 @@ func NewRouter(deps Dependencies) *http.ServeMux {
 	itemHandler := item.NewHandler(deps.ItemService, deps.WishlistService)
 	claimHandler := item.NewClaimHandler(deps.ClaimService, deps.ItemService, deps.WishlistService)
 	splitHandler := item.NewSplitHandler(deps.SplitService, deps.ItemService, deps.WishlistService)
-	commentHandler := comment.NewHandler(deps.CommentService, deps.ItemService)
+	commentHandler := comment.NewHandler(deps.CommentService, deps.ItemService, deps.WishlistService)
 	embedHandler := embed.NewHandler(deps.EmbedService)
 	shareHandler := share.NewHandler(deps.ShareService)
 
@@ -71,6 +71,7 @@ func NewRouter(deps Dependencies) *http.ServeMux {
 	mux.Handle("GET /api/v1/wishlists/{wishlistId}/items/{itemId}/comments", auth(http.HandlerFunc(commentHandler.GetItemComments)))
 	mux.Handle("GET /api/v1/wishlists/{wishlistId}/comments", auth(http.HandlerFunc(commentHandler.GetWishlistComments)))
 	mux.Handle("PUT /api/v1/comments/{commentId}", auth(http.HandlerFunc(commentHandler.Update)))
+	mux.Handle("DELETE /api/v1/comments/{commentId}", auth(http.HandlerFunc(commentHandler.Delete)))
 
 	// 6. Embed service
 	mux.Handle("POST /api/v1/embed", auth(idempotent(http.HandlerFunc(embedHandler.Create))))

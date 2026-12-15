@@ -37,6 +37,8 @@ func WriteServiceError(w http.ResponseWriter, err error) {
 		WriteError(w, http.StatusForbidden, "you do not have access to this resource")
 	case errors.Is(err, apperr.ErrConflict):
 		WriteError(w, http.StatusConflict, "resource already exists")
+	case errors.Is(err, apperr.ErrInvalidParent):
+		WriteError(w, http.StatusBadRequest, "parent comment is not in the same thread")
 	case errors.Is(err, apperr.ErrInvalidURL):
 		WriteError(w, http.StatusBadRequest, "invalid or disallowed url")
 	case errors.Is(err, apperr.ErrUpstreamUnavailable):

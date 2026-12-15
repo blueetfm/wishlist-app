@@ -156,6 +156,21 @@ func (s *Service) ExistsInWishlist(ctx context.Context, wishlistID, itemID strin
 	return nil
 }
 
+// WishlistIDForItem returns the wishlist_id that itemID belongs to, for
+// callers (e.g. comment creation) that only have an item ID and need to
+// resolve its parent wishlist. Returns ErrNotFound if itemID doesn't exist.
+func (s *Service) WishlistIDForItem(ctx context.Context, itemID string) (string, error) {
+	var wishlistID string
+	err := s.pool.QueryRow(ctx, `SELECT wishlist_id FROM wishlist_items WHERE id = $1`, itemID).Scan(&wishlistID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", apperr.ErrNotFound
+	}
+	if err != nil {
+		return "", err
+	}
+	return wishlistID, nil
+}
+
 // Update applies partial changes to an item within wishlistID, verifying
 // ownerID owns the item's parent wishlist.
 func (s *Service) Update(ctx context.Context, ownerID, wishlistID, itemID string, req UpdateItemRequest) (*Item, error) {
