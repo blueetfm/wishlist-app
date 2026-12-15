@@ -23,7 +23,7 @@ func NewService(pool db.Pool, wishlists *wishlist.Service, items *item.Service) 
 	return &Service{pool: pool, wishlists: wishlists, items: items}
 }
 
-// GetActive returns the current share status for wishlistID, verifying
+// GetActive returns the current share token and share status for wishlistID, verifying
 // userID owns it. Returns ErrNotFound if the wishlist isn't currently shared.
 func (s *Service) GetActive(ctx context.Context, userID, wishlistID string) (*Share, error) {
 	w, err := s.wishlists.GetOwned(ctx, userID, wishlistID)
@@ -39,7 +39,7 @@ func (s *Service) GetActive(ctx context.Context, userID, wishlistID string) (*Sh
 // CreateOrGet shares wishlistID, verifying userID owns it. If it's already
 // shared, the existing token is returned unchanged so retries stay
 // idempotent. Otherwise sharing is turned back on with a freshly rotated
-// share_token, so links revoked in the past can't be resurrected.
+// share_token, so links revoked in the past can't be used again
 func (s *Service) CreateOrGet(ctx context.Context, userID, wishlistID string) (*Share, error) {
 	w, err := s.wishlists.GetOwned(ctx, userID, wishlistID)
 	if err != nil {
@@ -76,6 +76,7 @@ func (s *Service) Revoke(ctx context.Context, userID, wishlistID string) error {
 		SET is_shared = false
 		WHERE id = $1 AND is_shared = true
 	`, wishlistID)
+
 	if err != nil {
 		return err
 	}
@@ -88,7 +89,7 @@ func (s *Service) Revoke(ctx context.Context, userID, wishlistID string) error {
 // ResolvePublic looks up a wishlist and its items by its share_token, for
 // the public /shared/{shareToken} endpoint.
 // Optional auth. viewerID is the optional authenticated caller (empty for guests).
-func (s *Service) ResolvePublic(ctx context.Context, token, viewerID string) (*WishlistDetail, error) {
+func (s *Service) ResolvePublic(ctx context.Context, token, viewerID string) (*GuestWishlistDetail, error) {
 	w, err := s.wishlists.GetByShareToken(ctx, token)
 	if err != nil {
 		return nil, err
@@ -98,6 +99,17 @@ func (s *Service) ResolvePublic(ctx context.Context, token, viewerID string) (*W
 	if err != nil {
 		return nil, err
 	}
+	// The owner may open their own share link; respect their spoiler-free
+	// setting there too. Guests always see claims.
+	if viewerID != "" && viewerID == w.UserID && w.HideClaimsFromOwner {
+		items = item.HideClaimsForOwner(items)
+	}
 
-	return &WishlistDetail{Wishlist: *w, Items: items}, nil
+	return &GuestWishlistDetail{
+		Title:       w.Title,
+		Description: w.Description,
+		ShareToken:  w.ShareToken,
+		CreatedAt:   w.CreatedAt,
+		Items:       items,
+	}, nil
 }

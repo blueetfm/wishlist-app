@@ -181,7 +181,75 @@ func Test_ResolvePublic(t *testing.T) {
 	got, err := svc.ResolvePublic(context.Background(), "tok-1", "user-1")
 
 	require.NoError(t, err)
-	assert.Equal(t, "wl-1", got.ID)
+	assert.Equal(t, "A", got.Title)
+	assert.Equal(t, "tok-1", got.ShareToken)
 	assert.Empty(t, got.Items)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+var claimRowColumns = []string{"id", "item_id", "user_id", "message", "claimed_at"}
+
+var splitRowColumns = []string{"id", "item_id", "user_id", "social_handle", "created_at"}
+
+// expectHiddenClaimsWishlist sets up a shared wishlist owned by user-1 with
+// HideClaimsFromOwner on, holding one item that user-2 has claimed and
+// split-interested.
+func expectHiddenClaimsWishlist(mock pgxmock.PgxPoolIface) {
+	now := time.Now()
+	mock.ExpectQuery(`SELECT (.+) FROM wishlists`).
+		WithArgs("tok-1").
+		WillReturnRows(pgxmock.NewRows(wishlistRowColumns).
+			AddRow("wl-1", "user-1", "A", "", "tok-1", true, true, now))
+
+	mock.ExpectQuery(`SELECT (.+) FROM wishlist_items WHERE wishlist_id = \$1`).
+		WithArgs("wl-1").
+		WillReturnRows(pgxmock.NewRows(itemRowColumns).
+			AddRow("i-1", "wl-1", "Mug", "", "", 10.0, nil, now, nil))
+
+	mock.ExpectQuery(`SELECT (.+) FROM claims WHERE item_id = \$1`).
+		WithArgs("i-1").
+		WillReturnRows(pgxmock.NewRows(claimRowColumns).
+			AddRow("c-1", "i-1", "user-2", "", now))
+
+	mock.ExpectQuery(`SELECT (.+) FROM split_interests WHERE item_id = \$1`).
+		WithArgs("i-1").
+		WillReturnRows(pgxmock.NewRows(splitRowColumns).
+			AddRow("s-1", "i-1", "user-2", "@handle", now))
+}
+
+// Test that the owner viewing their own share link gets no claim data when
+// HideClaimsFromOwner is on
+func Test_ResolvePublic_OwnerHideClaims(t *testing.T) {
+	t.Parallel()
+
+	mock := newMockPool(t)
+	svc := newTestService(mock)
+	expectHiddenClaimsWishlist(mock)
+
+	got, err := svc.ResolvePublic(context.Background(), "tok-1", "user-1")
+
+	require.NoError(t, err)
+	require.Len(t, got.Items, 1)
+	assert.Nil(t, got.Items[0].Claim)
+	assert.Empty(t, got.Items[0].SplitInterests)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// Test that guests still see claim data even when the owner has
+// HideClaimsFromOwner on
+func Test_ResolvePublic_GuestSeesClaims(t *testing.T) {
+	t.Parallel()
+
+	mock := newMockPool(t)
+	svc := newTestService(mock)
+	expectHiddenClaimsWishlist(mock)
+
+	got, err := svc.ResolvePublic(context.Background(), "tok-1", "user-2")
+
+	require.NoError(t, err)
+	require.Len(t, got.Items, 1)
+	require.NotNil(t, got.Items[0].Claim)
+	assert.True(t, got.Items[0].Claim.IsMine)
+	assert.Len(t, got.Items[0].SplitInterests, 1)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }

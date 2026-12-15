@@ -7,16 +7,19 @@ import (
 
 	"github.com/blueetfm/wishlist-app/backend/internal/httpx"
 	"github.com/blueetfm/wishlist-app/backend/internal/transport/middleware"
+	"github.com/blueetfm/wishlist-app/backend/internal/wishlist"
 )
 
 // SplitHandler exposes HTTP handlers for managing split interest.
 type SplitHandler struct {
 	service *SplitService
+	items   *Service
+	shares  *wishlist.Service
 }
 
-// NewSplitHandler constructs a new SplitHandler backed by the given SplitService.
-func NewSplitHandler(service *SplitService) *SplitHandler {
-	return &SplitHandler{service: service}
+// NewSplitHandler constructs a new SplitHandler backed by the given split, item, and wishlist services.
+func NewSplitHandler(service *SplitService, items *Service, shares *wishlist.Service) *SplitHandler {
+	return &SplitHandler{service: service, items: items, shares: shares}
 }
 
 // Create handles POST /api/v1/wishlists/{wishlistId}/items/{itemId}/split.
@@ -27,11 +30,24 @@ func (h *SplitHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	wishlistID := r.PathValue("wishlistId")
+	itemID := r.PathValue("itemId")
+	if err := h.items.ExistsInWishlist(r.Context(), wishlistID, itemID); err != nil {
+		httpx.WriteServiceError(w, err)
+		return
+	}
+	if err := h.shares.CheckGuestAccess(r.Context(), wishlistID, userID, httpx.ShareToken(r)); err != nil {
+		httpx.WriteServiceError(w, err)
+		return
+	}
+
 	var req SplitInterestRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
+	// itemId always comes from the URL, never the request body
+	req.ItemID = itemID
 
 	if req.SocialHandle == "" {
 		httpx.WriteError(w, http.StatusBadRequest, "social handle is required")
@@ -56,7 +72,18 @@ func (h *SplitHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.service.Delete(r.Context(), r.PathValue("itemId"), userID); err != nil {
+	wishlistID := r.PathValue("wishlistId")
+	itemID := r.PathValue("itemId")
+	if err := h.items.ExistsInWishlist(r.Context(), wishlistID, itemID); err != nil {
+		httpx.WriteServiceError(w, err)
+		return
+	}
+	if err := h.shares.CheckGuestAccess(r.Context(), wishlistID, userID, httpx.ShareToken(r)); err != nil {
+		httpx.WriteServiceError(w, err)
+		return
+	}
+
+	if err := h.service.Delete(r.Context(), itemID, userID); err != nil {
 		httpx.WriteServiceError(w, err)
 		return
 	}

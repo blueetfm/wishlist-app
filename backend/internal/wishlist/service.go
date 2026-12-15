@@ -76,6 +76,19 @@ func (s *Service) ListByOwner(ctx context.Context, userID string) ([]Wishlist, e
 // Returns ErrNotFound if it doesn't exist, ErrForbidden if it's owned by
 // someone else.
 func (s *Service) GetOwned(ctx context.Context, userID, wishlistID string) (*Wishlist, error) {
+	w, err := s.getByID(ctx, wishlistID)
+	if err != nil {
+		return nil, err
+	}
+	if w.UserID != userID {
+		return nil, apperr.ErrForbidden
+	}
+	return w, nil
+}
+
+// getByID returns the wishlist by id, regardless of owner. Returns
+// ErrNotFound if it doesn't exist.
+func (s *Service) getByID(ctx context.Context, wishlistID string) (*Wishlist, error) {
 	row := s.pool.QueryRow(ctx, `
 		SELECT `+wishlistColumns+`
 		FROM wishlists
@@ -88,9 +101,6 @@ func (s *Service) GetOwned(ctx context.Context, userID, wishlistID string) (*Wis
 	}
 	if err != nil {
 		return nil, err
-	}
-	if w.UserID != userID {
-		return nil, apperr.ErrForbidden
 	}
 	return &w, nil
 }
@@ -157,4 +167,40 @@ func (s *Service) Delete(ctx context.Context, userID, wishlistID string) error {
 
 	_, err := s.pool.Exec(ctx, `DELETE FROM wishlists WHERE id = $1`, wishlistID)
 	return err
+}
+
+// hasValidShareToken reports whether shareToken is w's *current* share
+// token and sharing is enabled. Comparing against the current token (not
+// just is_shared) ensures links revoked before a re-share - which rotates
+// share_token - stop working.
+func hasValidShareToken(w *Wishlist, shareToken string) bool {
+	return w.IsShared && shareToken != "" && shareToken == w.ShareToken
+}
+
+// CanAccess reports whether userID may view or comment on wishlistID:
+// either userID owns it, or shareToken is its current share token.
+func (s *Service) CanAccess(ctx context.Context, wishlistID, userID, shareToken string) bool {
+	w, err := s.getByID(ctx, wishlistID)
+	if err != nil {
+		return false
+	}
+	return w.UserID == userID || hasValidShareToken(w, shareToken)
+}
+
+// CheckGuestAccess verifies userID may claim or register split interest on
+// wishlistID's items: shareToken must be its current share token, and
+// userID must not be the owner. Returns ErrNotFound if the token is
+// missing, stale or sharing is off, and ErrForbidden for the owner.
+func (s *Service) CheckGuestAccess(ctx context.Context, wishlistID, userID, shareToken string) error {
+	w, err := s.getByID(ctx, wishlistID)
+	if err != nil {
+		return apperr.ErrNotFound
+	}
+	if w.UserID == userID {
+		return apperr.ErrForbidden
+	}
+	if !hasValidShareToken(w, shareToken) {
+		return apperr.ErrNotFound
+	}
+	return nil
 }

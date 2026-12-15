@@ -13,6 +13,7 @@ import (
 	"github.com/blueetfm/wishlist-app/backend/internal/config"
 	"github.com/blueetfm/wishlist-app/backend/internal/db"
 	"github.com/blueetfm/wishlist-app/backend/internal/embed"
+	"github.com/blueetfm/wishlist-app/backend/internal/httpx"
 	"github.com/blueetfm/wishlist-app/backend/internal/idempotency"
 	"github.com/blueetfm/wishlist-app/backend/internal/item"
 	"github.com/blueetfm/wishlist-app/backend/internal/share"
@@ -61,7 +62,7 @@ func main() {
 	corsHandler := cors.New(cors.Options{
 		AllowedOrigins:   cfg.AllowedOrigins,
 		AllowedMethods:   []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete},
-		AllowedHeaders:   []string{"Authorization", "Content-Type", "Idempotency-Key"},
+		AllowedHeaders:   []string{"Authorization", "Content-Type", "Idempotency-Key", httpx.ShareTokenHeader},
 		AllowCredentials: true,
 	})
 

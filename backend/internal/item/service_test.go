@@ -18,10 +18,12 @@ var itemRowColumns = []string{
 }
 
 // itemOwnerRowColumns matches GetOwned's join query, which returns the
-// item's parent wishlist owner as a trailing column.
+// item's parent wishlist owner and its hide_claims_from_owner flag as
+// trailing columns.
 var itemOwnerRowColumns = []string{
 	"id", "wishlist_id", "name", "description", "product_url",
 	"price", "embed_data", "created_at", "image_url", "user_id",
+	"hide_claims_from_owner",
 }
 
 var claimRowColumns = []string{"id", "item_id", "user_id", "message", "claimed_at"}
@@ -160,7 +162,7 @@ func Test_GetOwned(t *testing.T) {
 	mock.ExpectQuery(`SELECT (.+) FROM wishlist_items i`).
 		WithArgs("i-1", "wl-1").
 		WillReturnRows(pgxmock.NewRows(itemOwnerRowColumns).
-			AddRow("i-1", "wl-1", "Mug", "", "", 10.0, nil, now, nil, "user-1"))
+			AddRow("i-1", "wl-1", "Mug", "", "", 10.0, nil, now, nil, "user-1", false))
 
 	mock.ExpectQuery(`SELECT (.+) FROM claims WHERE item_id = \$1`).
 		WithArgs("i-1").
@@ -174,6 +176,29 @@ func Test_GetOwned(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "i-1", got.ID)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// Test that GetOwned skips claim/split data when the owner has opted into
+// HideClaimsFromOwner
+func Test_GetOwned_HideClaims(t *testing.T) {
+	t.Parallel()
+
+	mock := newMockPool(t)
+	svc := newTestService(mock)
+
+	now := time.Now()
+	mock.ExpectQuery(`SELECT (.+) FROM wishlist_items i`).
+		WithArgs("i-1", "wl-1").
+		WillReturnRows(pgxmock.NewRows(itemOwnerRowColumns).
+			AddRow("i-1", "wl-1", "Mug", "", "", 10.0, nil, now, nil, "user-1", true))
+
+	got, err := svc.GetOwned(context.Background(), "user-1", "wl-1", "i-1")
+
+	require.NoError(t, err)
+	assert.Nil(t, got.Claim)
+	assert.Empty(t, got.SplitInterests)
+	// no claim/split queries expected
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -205,7 +230,7 @@ func Test_GetOwned_Forbidden(t *testing.T) {
 	mock.ExpectQuery(`SELECT (.+) FROM wishlist_items i`).
 		WithArgs("i-1", "wl-1").
 		WillReturnRows(pgxmock.NewRows(itemOwnerRowColumns).
-			AddRow("i-1", "wl-1", "Mug", "", "", 10.0, nil, now, nil, "someone-else"))
+			AddRow("i-1", "wl-1", "Mug", "", "", 10.0, nil, now, nil, "someone-else", false))
 
 	_, err := svc.GetOwned(context.Background(), "user-1", "wl-1", "i-1")
 
@@ -258,7 +283,7 @@ func Test_Update(t *testing.T) {
 	mock.ExpectQuery(`SELECT (.+) FROM wishlist_items i`).
 		WithArgs("i-1", "wl-1").
 		WillReturnRows(pgxmock.NewRows(itemOwnerRowColumns).
-			AddRow("i-1", "wl-1", "Mug", "", "", 10.0, nil, now, nil, "user-1"))
+			AddRow("i-1", "wl-1", "Mug", "", "", 10.0, nil, now, nil, "user-1", false))
 
 	mock.ExpectQuery(`SELECT (.+) FROM claims WHERE item_id = \$1`).
 		WithArgs("i-1").
@@ -293,7 +318,7 @@ func Test_Update_Forbidden(t *testing.T) {
 	mock.ExpectQuery(`SELECT (.+) FROM wishlist_items i`).
 		WithArgs("i-1", "wl-1").
 		WillReturnRows(pgxmock.NewRows(itemOwnerRowColumns).
-			AddRow("i-1", "wl-1", "Mug", "", "", 10.0, nil, now, nil, "someone-else"))
+			AddRow("i-1", "wl-1", "Mug", "", "", 10.0, nil, now, nil, "someone-else", false))
 
 	_, err := svc.Update(context.Background(), "user-1", "wl-1", "i-1", UpdateItemRequest{})
 
@@ -317,5 +342,5 @@ func Test_HideClaimsForOwner(t *testing.T) {
 
 	require.Len(t, got, 1)
 	assert.Nil(t, got[0].Claim)
-	assert.Nil(t, got[0].SplitInterests)
+	assert.Empty(t, got[0].SplitInterests)
 }
