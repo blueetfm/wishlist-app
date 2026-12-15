@@ -105,9 +105,11 @@ func (s *Service) ListByWishlist(ctx context.Context, wishlistID, viewerID strin
 // wishlist is owned by ownerID. Returns ErrNotFound if it doesn't exist or
 // doesn't belong to wishlistID, ErrForbidden if the parent wishlist belongs
 // to someone else.
+// If the wishlist has HideClaimsFromOwner set, the returned item carries no
+// claim or split-interest data.
 func (s *Service) GetOwned(ctx context.Context, ownerID, wishlistID, itemID string) (*Item, error) {
 	row := s.pool.QueryRow(ctx, `
-		SELECT i.id, i.wishlist_id, i.name, i.description, i.product_url, i.price, i.embed_data, i.created_at, i.image_url, w.user_id
+		SELECT i.id, i.wishlist_id, i.name, i.description, i.product_url, i.price, i.embed_data, i.created_at, i.image_url, w.user_id, w.hide_claims_from_owner
 		FROM wishlist_items i
 		JOIN wishlists w ON w.id = i.wishlist_id
 		WHERE i.id = $1 AND i.wishlist_id = $2
@@ -115,7 +117,8 @@ func (s *Service) GetOwned(ctx context.Context, ownerID, wishlistID, itemID stri
 
 	var i Item
 	var ownerCheck string
-	err := row.Scan(&i.ID, &i.WishlistID, &i.Name, &i.Description, &i.ProductURL, &i.Price, &i.EmbedData, &i.CreatedAt, &i.ImageURL, &ownerCheck)
+	var hideClaims bool
+	err := row.Scan(&i.ID, &i.WishlistID, &i.Name, &i.Description, &i.ProductURL, &i.Price, &i.EmbedData, &i.CreatedAt, &i.ImageURL, &ownerCheck, &hideClaims)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperr.ErrNotFound
 	}
@@ -124,6 +127,11 @@ func (s *Service) GetOwned(ctx context.Context, ownerID, wishlistID, itemID stri
 	}
 	if ownerCheck != ownerID {
 		return nil, apperr.ErrForbidden
+	}
+
+	i.SplitInterests = make([]SplitInterestEntry, 0)
+	if hideClaims {
+		return &i, nil
 	}
 	if err := s.loadClaimAndSplitInterests(ctx, &i, ownerID); err != nil {
 		return nil, err
@@ -207,15 +215,14 @@ func (s *Service) Delete(ctx context.Context, ownerID, wishlistID, itemID string
 	return err
 }
 
-// HideClaimsForOwner strips claim and split-interest data from items so an
-// owner who has opted into a spoiler-free view (Wishlist.HideClaimsFromOwner)
-// doesn't see who claimed or split-interested their own gifts. Guests never
-// call this - the shared/public view always returns full claim data.
+// HideClaimsForOwner is only called for owners of wishlists,
+// and strips claim and split-interest data from items when 
+// (Wishlist.HideClaimsFromOwner) is checked
 func HideClaimsForOwner(items []Item) []Item {
 	sanitized := make([]Item, len(items))
 	for i, item := range items {
 		item.Claim = nil
-		item.SplitInterests = nil
+		item.SplitInterests = make([]SplitInterestEntry, 0)
 		sanitized[i] = item
 	}
 	return sanitized

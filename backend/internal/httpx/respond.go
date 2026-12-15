@@ -48,3 +48,12 @@ func WriteServiceError(w http.ResponseWriter, err error) {
 		WriteError(w, http.StatusInternalServerError, "internal server error")
 	}
 }
+
+// ShareTokenHeader is the request header guests use to present the share
+// token they accessed a wishlist through.
+const ShareTokenHeader = "X-Share-Token"
+
+// ShareToken returns the share token presented on r, or "" if none.
+func ShareToken(r *http.Request) string {
+	return r.Header.Get(ShareTokenHeader)
+}
