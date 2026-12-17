@@ -19,6 +19,11 @@ type Config struct {
 	SupabaseURL     string
 	SupabaseJWKSURL string
 	AllowedOrigins  []string
+	// TrustedIPHeader is the header the reverse proxy in front of the server
+	// puts the real client IP in (e.g. "X-Forwarded-For"), used to rate
+	// limit routes that don't require login. Leave empty when not behind a
+	// proxy: clients could otherwise fake their IP by sending the header.
+	TrustedIPHeader string
 }
 
 // LoadConfig reads configuration from environment variables (populated from
@@ -31,6 +36,7 @@ func LoadConfig() (*Config, error) {
 		SupabaseURL:     os.Getenv("SUPABASE_URL"),
 		SupabaseJWKSURL: os.Getenv("SUPABASE_JWKS_URL"),
 		AllowedOrigins:  splitAndTrim(getEnv("ALLOWED_ORIGINS", "http://localhost:3000")),
+		TrustedIPHeader: os.Getenv("TRUSTED_IP_HEADER"),
 	}
 
 	if cfg.DatabaseURL == "" {

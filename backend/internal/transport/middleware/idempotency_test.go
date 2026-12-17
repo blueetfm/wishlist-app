@@ -16,9 +16,10 @@ import (
 	"github.com/blueetfm/wishlist-app/backend/internal/idempotency"
 )
 
-// fakeStore is an in-memory idempotencyStore that records what the
+// stubStore is a stub (with spy fields) of idempotencyStore: it returns the
+// answers each test sets up, and records what the
 // middleware asked of it.
-type fakeStore struct {
+type stubStore struct {
 	existing *idempotency.Record // when set, Reserve returns it as already used
 	canTake  bool                // whether TakeOver succeeds
 
@@ -31,7 +32,8 @@ type fakeStore struct {
 	ctxErr error
 }
 
-func (f *fakeStore) Reserve(_ context.Context, userID, key, method, path, hash string) (*idempotency.Record, bool, error) {
+// Fake functions for stubStore
+func (f *stubStore) Reserve(_ context.Context, userID, key, method, path, hash string) (*idempotency.Record, bool, error) {
 	if f.existing != nil {
 		return f.existing, false, nil
 	}
@@ -39,7 +41,7 @@ func (f *fakeStore) Reserve(_ context.Context, userID, key, method, path, hash s
 	return &idempotency.Record{ID: "idem-1", LockedAt: &now, Method: method, Path: path, RequestHash: hash}, true, nil
 }
 
-func (f *fakeStore) TakeOver(_ context.Context, rec *idempotency.Record) (*idempotency.Record, bool, error) {
+func (f *stubStore) TakeOver(_ context.Context, rec *idempotency.Record) (*idempotency.Record, bool, error) {
 	if !f.canTake {
 		return nil, false, nil
 	}
@@ -50,12 +52,12 @@ func (f *fakeStore) TakeOver(_ context.Context, rec *idempotency.Record) (*idemp
 	return &taken, true, nil
 }
 
-func (f *fakeStore) Complete(ctx context.Context, _ *idempotency.Record, status int, body []byte) error {
+func (f *stubStore) Complete(ctx context.Context, _ *idempotency.Record, status int, body []byte) error {
 	f.completed, f.body, f.ctxErr = &status, string(body), ctx.Err()
 	return nil
 }
 
-func (f *fakeStore) Release(ctx context.Context, _ *idempotency.Record) error {
+func (f *stubStore) Release(ctx context.Context, _ *idempotency.Record) error {
 	f.released, f.ctxErr = true, ctx.Err()
 	return nil
 }
@@ -67,6 +69,10 @@ func hashOf(body string) string {
 	return hex.EncodeToString(h[:])
 }
 
+// idempotentRequest builds a fake POST request, as if it had already passed
+// through `auth`: it carries an Idempotency-Key header, and the user id in its
+// context.
+// ctx stands in for the client's connection: cancelling it simulates client disconnecting
 func idempotentRequest(ctx context.Context, body string) *http.Request {
 	r := httptest.NewRequest(http.MethodPost, testPath, strings.NewReader(body))
 	r.Header.Set("Idempotency-Key", "ikey-1")
@@ -88,17 +94,20 @@ func writeStatus(status int, body string) http.Handler {
 	})
 }
 
-func serve(store *fakeStore, h http.Handler, r *http.Request) *httptest.ResponseRecorder {
+// serve wraps handler h in the idempotency middleware (using the stub store),
+// sends it request r, and returns the recorded response for the test to check.
+func serve(store *stubStore, h http.Handler, r *http.Request) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
 	RequireIdempotencyKey(store)(h).ServeHTTP(rec, r)
 	return rec
 }
 
+/* TESTS */
 // Test that a new key runs the handler and saves its response
 func Test_Idempotency_New_Completes(t *testing.T) {
 	t.Parallel()
 
-	store := &fakeStore{}
+	store := &stubStore{}
 	rec := serve(store, writeStatus(201, `{"id":"wl-1"}`), idempotentRequest(context.Background(), `{}`))
 
 	assert.Equal(t, 201, rec.Code)
@@ -112,27 +121,37 @@ func Test_Idempotency_New_Completes(t *testing.T) {
 func Test_Idempotency_ClientDisconnects(t *testing.T) {
 	t.Parallel()
 
+	// 1. A fake client connection: calling disconnect() cancels ctx, like
+	// net/http does when a real client hangs up.
 	ctx, disconnect := context.WithCancel(context.Background())
+
+	// 2. A fake handler that disconnects the client halfway through, then
+	// records whether its own context got cancelled by that.
 	var handlerCtxErr error
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		disconnect() // the client hangs up while the handler is working
+		disconnect()
 		handlerCtxErr = r.Context().Err()
 		w.WriteHeader(201)
 	})
 
-	store := &fakeStore{}
+	// 3. Send a request with a new key through the middleware.
+	store := &stubStore{}
 	serve(store, handler, idempotentRequest(ctx, `{}`))
 
+	// 4. Asseret that handler keeps running after the client disconnects and its detached context was not cancelled.
 	assert.NoError(t, handlerCtxErr, "the handler's context must not be cancelled by the client")
-	require.NotNil(t, store.completed)
-	assert.NoError(t, store.ctxErr, "Complete must get a live context")
+
+	// 5. Saving the result still works after the client disconnects:
+	// Complete was called, with a context that was not cancelled.
+	require.NotNil(t, store.completed, "Complete must be called")
+	assert.NoError(t, store.ctxErr, "Complete must get a context that isn't cancelled")
 }
 
 // Test that a 5xx frees the key instead of saving it
 func Test_Idempotency_ServerError_Releases(t *testing.T) {
 	t.Parallel()
 
-	store := &fakeStore{}
+	store := &stubStore{}
 	serve(store, writeStatus(500, `{"error":"boom"}`), idempotentRequest(context.Background(), `{}`))
 
 	assert.True(t, store.released)
@@ -143,7 +162,7 @@ func Test_Idempotency_ServerError_Releases(t *testing.T) {
 func Test_Idempotency_Panic_Releases(t *testing.T) {
 	t.Parallel()
 
-	store := &fakeStore{}
+	store := &stubStore{}
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { panic("boom") })
 
 	assert.PanicsWithValue(t, "boom", func() {
@@ -157,14 +176,14 @@ func Test_Idempotency_DifferentRequest(t *testing.T) {
 	t.Parallel()
 
 	status := 201
-	store := &fakeStore{existing: existingRow(nil, &status, `{}`)}
+	store := &stubStore{existing: existingRow(nil, &status, `{}`)}
 
 	rec := serve(store, writeStatus(201, `{}`), idempotentRequest(context.Background(), `{"title":"other"}`))
 	assert.Equal(t, 422, rec.Code)
 
 	other := existingRow(nil, &status, `{}`)
 	other.Path = "/api/v1/comments"
-	store = &fakeStore{existing: other}
+	store = &stubStore{existing: other}
 	rec = serve(store, writeStatus(201, `{}`), idempotentRequest(context.Background(), `{}`))
 	assert.Equal(t, 422, rec.Code)
 }
@@ -174,7 +193,7 @@ func Test_Idempotency_Finished_Replays(t *testing.T) {
 	t.Parallel()
 
 	status := 201
-	store := &fakeStore{existing: existingRow(nil, &status, `{"id":"wl-1"}`)}
+	store := &stubStore{existing: existingRow(nil, &status, `{"id":"wl-1"}`)}
 	ran := false
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { ran = true })
 
@@ -191,7 +210,7 @@ func Test_Idempotency_InFlight(t *testing.T) {
 	t.Parallel()
 
 	now := time.Now()
-	store := &fakeStore{existing: existingRow(&now, nil, ""), canTake: false}
+	store := &stubStore{existing: existingRow(&now, nil, ""), canTake: false}
 
 	rec := serve(store, writeStatus(201, `{}`), idempotentRequest(context.Background(), `{}`))
 
@@ -205,7 +224,7 @@ func Test_Idempotency_StaleLock_TakesOver(t *testing.T) {
 	t.Parallel()
 
 	old := time.Now().Add(-time.Hour)
-	store := &fakeStore{existing: existingRow(&old, nil, ""), canTake: true}
+	store := &stubStore{existing: existingRow(&old, nil, ""), canTake: true}
 
 	rec := serve(store, writeStatus(201, `{"id":"wl-1"}`), idempotentRequest(context.Background(), `{}`))
 

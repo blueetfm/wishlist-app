@@ -55,6 +55,7 @@ func main() {
 		ShareService:       share.NewService(pool, wishlistService, itemService),
 		IdempotencyService: idempotency.NewService(pool),
 		JWKS:               jwks,
+		TrustedIPHeader:    cfg.TrustedIPHeader,
 	}
 
 	mux := routes.NewRouter(deps)

@@ -25,7 +25,7 @@ const (
 )
 
 // idempotencyStore is the part of idempotency.Service this middleware uses.
-// An interface, so tests can substitute a fake.
+// An interface, so tests can substitute a stub (stubStore).
 type idempotencyStore interface {
 	Reserve(ctx context.Context, userID, key, method, path, requestHash string) (*idempotency.Record, bool, error)
 	TakeOver(ctx context.Context, rec *idempotency.Record) (*idempotency.Record, bool, error)

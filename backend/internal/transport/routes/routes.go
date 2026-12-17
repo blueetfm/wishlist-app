@@ -27,6 +27,9 @@ type Dependencies struct {
 	ShareService       *share.Service
 	IdempotencyService *idempotency.Service
 	JWKS               keyfunc.Keyfunc
+	// TrustedIPHeader is the proxy header holding the real client IP, for
+	// rate limiting public routes by IP ("" if not behind a proxy).
+	TrustedIPHeader string
 }
 
 // NewRouter builds the HTTP mux with all API routes mounted.
@@ -38,8 +41,23 @@ func NewRouter(deps Dependencies) *http.ServeMux {
 	auth := middleware.RequireAuth(deps.JWKS) // middleware function that takes in a http.Handler and returns a http.Handler
 	optionalAuth := middleware.OptionalAuth(deps.JWKS)
 	idempotent := middleware.RequireIdempotencyKey(deps.IdempotencyService)
-	// Comment writes: bursts of up to 5, then 1 every 10s per user.
-	commentLimit := middleware.NewRateLimiter(10*time.Second, 5).Middleware
+
+	// Rate limits: NewRateLimiter(every, burst) allows `burst` requests at
+	// once, then one more per `every`. Each user (or IP, for public routes)
+	// has their own count. They run after auth and before idempotent, so a
+	// rejected request never reserves an idempotency key.
+	// a. reads: page loads fetch several things at once, so a large burst
+	readLimit := middleware.NewRateLimiter(500*time.Millisecond, 60).RateLimit // ~120/min
+	// b. creates, updates, deletes (wishlists, items, claims, splits, sharing)
+	writeLimit := middleware.NewRateLimiter(2*time.Second, 20).RateLimit // ~30/min
+	// c. comment writes: stricter, to stop spam
+	commentLimit := middleware.NewRateLimiter(10*time.Second, 5).RateLimit // ~6/min
+	// d. link previews: each one makes the server fetch an outside website
+	embedLimit := middleware.NewRateLimiter(6*time.Second, 5).RateLimit // ~10/min
+	// e. public share links, per IP: no login, so no user id to limit by
+	guestLimit := middleware.NewRateLimiter(time.Second, 30).RateLimitByIP(deps.TrustedIPHeader) // ~60/min
+	
+	
 	wishlistHandler := wishlist.NewHandler(deps.WishlistService)
 	itemHandler := item.NewHandler(deps.ItemService, deps.WishlistService)
 	claimHandler := item.NewClaimHandler(deps.ClaimService, deps.ItemService, deps.WishlistService)
@@ -49,45 +67,45 @@ func NewRouter(deps Dependencies) *http.ServeMux {
 	shareHandler := share.NewHandler(deps.ShareService)
 
 	// 1. Wishlist services
-	mux.Handle("POST /api/v1/wishlists", auth(idempotent(http.HandlerFunc(wishlistHandler.Create))))
-	mux.Handle("GET /api/v1/wishlists/me", auth(http.HandlerFunc(wishlistHandler.ListMine)))
-	mux.Handle("GET /api/v1/wishlists/{wishlistId}", auth(http.HandlerFunc(wishlistHandler.Get)))
-	mux.Handle("PUT /api/v1/wishlists/{wishlistId}", auth(http.HandlerFunc(wishlistHandler.Update)))
-	mux.Handle("DELETE /api/v1/wishlists/{wishlistId}", auth(http.HandlerFunc(wishlistHandler.Delete)))
+	mux.Handle("POST /api/v1/wishlists", auth(writeLimit(idempotent(http.HandlerFunc(wishlistHandler.Create)))))
+	mux.Handle("GET /api/v1/wishlists/me", auth(readLimit(http.HandlerFunc(wishlistHandler.ListMine))))
+	mux.Handle("GET /api/v1/wishlists/{wishlistId}", auth(readLimit(http.HandlerFunc(wishlistHandler.Get))))
+	mux.Handle("PUT /api/v1/wishlists/{wishlistId}", auth(writeLimit(http.HandlerFunc(wishlistHandler.Update))))
+	mux.Handle("DELETE /api/v1/wishlists/{wishlistId}", auth(writeLimit(http.HandlerFunc(wishlistHandler.Delete))))
 
 	// 2. Wishlist item services
-	mux.Handle("POST /api/v1/wishlists/{wishlistId}/items", auth(idempotent(http.HandlerFunc(itemHandler.Create))))
-	mux.Handle("GET /api/v1/wishlists/{wishlistId}/items/{itemId}", auth(http.HandlerFunc(itemHandler.Get)))
-	mux.Handle("PUT /api/v1/wishlists/{wishlistId}/items/{itemId}", auth(http.HandlerFunc(itemHandler.Update)))
-	mux.Handle("DELETE /api/v1/wishlists/{wishlistId}/items/{itemId}", auth(http.HandlerFunc(itemHandler.Delete)))
+	mux.Handle("POST /api/v1/wishlists/{wishlistId}/items", auth(writeLimit(idempotent(http.HandlerFunc(itemHandler.Create)))))
+	mux.Handle("GET /api/v1/wishlists/{wishlistId}/items/{itemId}", auth(readLimit(http.HandlerFunc(itemHandler.Get))))
+	mux.Handle("PUT /api/v1/wishlists/{wishlistId}/items/{itemId}", auth(writeLimit(http.HandlerFunc(itemHandler.Update))))
+	mux.Handle("DELETE /api/v1/wishlists/{wishlistId}/items/{itemId}", auth(writeLimit(http.HandlerFunc(itemHandler.Delete))))
 
 	// 3. Claim services
-	mux.Handle("POST /api/v1/wishlists/{wishlistId}/items/{itemId}/claim", auth(idempotent(http.HandlerFunc(claimHandler.Post))))
-	mux.Handle("DELETE /api/v1/wishlists/{wishlistId}/items/{itemId}/claim", auth(http.HandlerFunc(claimHandler.Delete)))
+	mux.Handle("POST /api/v1/wishlists/{wishlistId}/items/{itemId}/claim", auth(writeLimit(idempotent(http.HandlerFunc(claimHandler.Post)))))
+	mux.Handle("DELETE /api/v1/wishlists/{wishlistId}/items/{itemId}/claim", auth(writeLimit(http.HandlerFunc(claimHandler.Delete))))
 
 	// 4. Split interest services
-	mux.Handle("POST /api/v1/wishlists/{wishlistId}/items/{itemId}/split", auth(idempotent(http.HandlerFunc(splitHandler.Create))))
-	mux.Handle("DELETE /api/v1/wishlists/{wishlistId}/items/{itemId}/split", auth(http.HandlerFunc(splitHandler.Delete)))
+	mux.Handle("POST /api/v1/wishlists/{wishlistId}/items/{itemId}/split", auth(writeLimit(idempotent(http.HandlerFunc(splitHandler.Create)))))
+	mux.Handle("DELETE /api/v1/wishlists/{wishlistId}/items/{itemId}/split", auth(writeLimit(http.HandlerFunc(splitHandler.Delete))))
 
 	// 5. Comment services
 	mux.Handle("POST /api/v1/comments", auth(commentLimit(idempotent(http.HandlerFunc(commentHandler.Create)))))
-	mux.Handle("GET /api/v1/wishlists/{wishlistId}/items/{itemId}/comments", auth(http.HandlerFunc(commentHandler.GetItemComments)))
-	mux.Handle("GET /api/v1/wishlists/{wishlistId}/comments", auth(http.HandlerFunc(commentHandler.GetWishlistComments)))
+	mux.Handle("GET /api/v1/wishlists/{wishlistId}/items/{itemId}/comments", auth(readLimit(http.HandlerFunc(commentHandler.GetItemComments))))
+	mux.Handle("GET /api/v1/wishlists/{wishlistId}/comments", auth(readLimit(http.HandlerFunc(commentHandler.GetWishlistComments))))
 	mux.Handle("PUT /api/v1/comments/{commentId}", auth(commentLimit(http.HandlerFunc(commentHandler.Update))))
-	mux.Handle("DELETE /api/v1/comments/{commentId}", auth(http.HandlerFunc(commentHandler.Delete)))
+	mux.Handle("DELETE /api/v1/comments/{commentId}", auth(writeLimit(http.HandlerFunc(commentHandler.Delete))))
 
 	// 6. Embed service
-	mux.Handle("POST /api/v1/embed", auth(idempotent(http.HandlerFunc(embedHandler.Create))))
+	mux.Handle("POST /api/v1/embed", auth(embedLimit(idempotent(http.HandlerFunc(embedHandler.Create)))))
 
 	// 7. Share token service
 	// a. owner-only
-	mux.Handle("GET /api/v1/wishlists/{wishlistId}/share", auth(http.HandlerFunc(shareHandler.Get)))
-	mux.Handle("POST /api/v1/wishlists/{wishlistId}/share", auth(idempotent(http.HandlerFunc(shareHandler.Create))))
-	mux.Handle("DELETE /api/v1/wishlists/{wishlistId}/share", auth(http.HandlerFunc(shareHandler.Delete)))
+	mux.Handle("GET /api/v1/wishlists/{wishlistId}/share", auth(readLimit(http.HandlerFunc(shareHandler.Get))))
+	mux.Handle("POST /api/v1/wishlists/{wishlistId}/share", auth(writeLimit(idempotent(http.HandlerFunc(shareHandler.Create)))))
+	mux.Handle("DELETE /api/v1/wishlists/{wishlistId}/share", auth(writeLimit(http.HandlerFunc(shareHandler.Delete))))
 
 	// b. guest: optional auth
 	// // public share link resolves
 	// // but an authenticated user is recognized so they can keep claiming normally.
-	mux.Handle("GET /api/v1/shared/{shareToken}", optionalAuth(http.HandlerFunc(shareHandler.Resolve)))
+	mux.Handle("GET /api/v1/shared/{shareToken}", optionalAuth(guestLimit(http.HandlerFunc(shareHandler.Resolve))))
 	return mux
 }

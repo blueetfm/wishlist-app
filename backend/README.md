@@ -24,6 +24,11 @@ DATABASE_URL=postgres://<user>:<password>@<host>:5432/<database>
 
 `SUPABASE_JWKS_URL` is optional (derived from `SUPABASE_URL` if unset).
 
+`TRUSTED_IP_HEADER` is optional: when deployed behind a reverse proxy, set it
+to the header the proxy puts the real client IP in (e.g. `X-Forwarded-For`),
+so public routes are rate limited per client rather than per proxy. Leave it
+unset otherwise, or clients could fake their IP.
+
 ## API
 
 Full contract in [`docs/swagger.yaml`](docs/swagger.yaml). All endpoints

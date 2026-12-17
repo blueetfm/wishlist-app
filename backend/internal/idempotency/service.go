@@ -58,12 +58,18 @@ func scanRecord(row pgx.Row) (Record, error) {
 	return rec, err
 }
 
-// Reserve attempts to claim (userID, key) for a new request.
-// Returns true if this call created the row, locked (the caller should
-// execute the handler, then call Complete or Release).
-// Returns false and the existing record if a row for (userID, key) already
-// exists, whatever its state: the caller then checks the record's
-// method/path/hash and LockedAt to decide what to do.
+// Reserve attempts to claim (userID, key) for a new request, by inserting a
+// locked row for it.
+//
+// Returns (record, reserved, err):
+//   - record: the row for (userID, key). Either the one this call just
+//     inserted, or the one that already existed.
+//   - reserved: true if this call inserted the row, so it now holds the
+//     key's lock: the caller should run the handler, then call Complete or
+//     Release. false if the key was already used: record is the existing
+//     row, in whatever state it is (locked or finished), and the caller
+//     checks its method/path/hash and LockedAt to decide what to do.
+//   - err: a database error. record and reserved are then meaningless.
 func (s *Service) Reserve(ctx context.Context, userID, key, method, path, requestHash string) (*Record, bool, error) {
 	// no rows returned if the tuple key already exists
 	row := s.pool.QueryRow(ctx, `
@@ -89,7 +95,8 @@ func (s *Service) Reserve(ctx context.Context, userID, key, method, path, reques
 	return &rec, true, nil
 }
 
-// get returns the existing row for (userID, key).
+// get returns the existing row for (userID, key), or pgx.ErrNoRows if
+// there is none.
 func (s *Service) get(ctx context.Context, userID, key string) (*Record, error) {
 	row := s.pool.QueryRow(ctx, `
 		SELECT `+idempotencyColumns+`
@@ -104,15 +111,25 @@ func (s *Service) get(ctx context.Context, userID, key string) (*Record, error) 
 	return &rec, nil
 }
 
-// TakeOver is used to relock a key so a retry can run the request again
-// This is useful IF a key was locked but the server crashed, resulting in a stale lock (older than LockTimeout)
-// If several retries try at once, only one gets the row back, and so took = true; the others get took = false.
-// // it checks this by comparing the `locked_at` value in the table versus the value in the record
-// The stale check uses Postgres's clock (now()) to prevent any clock drift from Go server.
+// TakeOver is used to relock a key so a retry can run the request again.
+// This is useful IF a key was locked but the server crashed, resulting in a
+// stale lock (older than LockTimeout). rec is the row as the caller read it.
 //
-// This is optimistic concurrency control: the row isn't locked between
-// reading rec and this UPDATE; the `locked_at = $2` condition detects at
-// write time whether anyone changed it, and the loser simply gets no row.
+// Returns (taken, took, err):
+//   - taken: the row after re-locking, with its new locked_at. The caller
+//     must pass this (not rec) to Complete or Release, since locked_at is
+//     how they check the caller still holds the lock. nil when took is false.
+//   - took: true if this call now holds the lock (the lock was stale and
+//     nobody else took it first): the caller should run the handler.
+//     false if the lock is still recent (the original request is probably
+//     still running), or another retry took it over first, or the request
+//     finished in the meantime: the caller should not run the handler.
+//   - err: a database error.
+//
+// If several retries try at once, only one gets the row back (took = true);
+// the others get took = false. It checks this by comparing the `locked_at`
+// value in the table with the value in rec.
+// The stale check uses Postgres's clock (now()) to prevent any clock drift from Go server.
 func (s *Service) TakeOver(ctx context.Context, rec *Record) (*Record, bool, error) {
 	if rec.LockedAt == nil {
 		return nil, false, nil
@@ -138,12 +155,16 @@ func (s *Service) TakeOver(ctx context.Context, rec *Record) (*Record, bool, err
 }
 
 // Complete records the response and unlocks it (locked_at = NULL), so later retries replay the response.
+// rec must be the record the caller locked: from Reserve, or from TakeOver.
 //
-// locked_at doubles as a fencing token (optimistic concurrency control,
-// like TakeOver): the row is only updated if its
-// locked_at still equals the value from when the caller locked it. If
-// another request took the key over in the meantime, nothing is written and
-// ErrReservationLost is returned.
+// Returns err:
+//   - nil: the response was saved.
+//   - ErrReservationLost: nothing was saved, because the caller no longer
+//     holds the lock (another request took the key over, or the row is gone).
+//   - any other error: a database error; nothing was saved.
+//
+// (optimistic concurrency control, like TakeOver)the row is only updated if its
+// locked_at still equals the value from when the caller locked it.
 func (s *Service) Complete(ctx context.Context, rec *Record, status int, body []byte) error {
 	if rec.LockedAt == nil {
 		return ErrReservationLost
@@ -163,6 +184,14 @@ func (s *Service) Complete(ctx context.Context, rec *Record, status int, body []
 }
 
 // Release deletes a key and is used when the handler/server failed with a 5xx
+// (or panicked), so a retry with the same key runs the handler again.
+// rec must be the record the caller locked: from Reserve, or from TakeOver.
+//
+// Returns err:
+//   - nil: the key was deleted.
+//   - ErrReservationLost: nothing was deleted, because the caller no longer
+//     holds the lock (same fencing check as Complete).
+//   - any other error: a database error; nothing was deleted.
 func (s *Service) Release(ctx context.Context, rec *Record) error {
 	if rec.LockedAt == nil {
 		return ErrReservationLost
