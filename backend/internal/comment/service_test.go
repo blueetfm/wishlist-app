@@ -17,6 +17,9 @@ var commentRowColumns = []string{
 	"id", "wishlist_id", "item_id", "parent_id", "author_id", "content", "created_at", "is_anonymous",
 }
 
+// ptr returns a pointer to s, for nullable columns such as author_id.
+func ptr(s string) *string { return &s }
+
 func newMockPool(t *testing.T) pgxmock.PgxPoolIface {
 	// 1. mark this function as test helper
 	// when a test fails, the file name and line number of the calling test func
@@ -55,7 +58,7 @@ func Test_Create_Wishlist(t *testing.T) {
 	mock.ExpectQuery(`INSERT INTO comments`).
 		WithArgs(req.WishlistID, req.ItemID, req.ParentID, "u-1", req.Content, req.IsAnonymous).
 		WillReturnRows(pgxmock.NewRows(commentRowColumns).
-			AddRow("c-2", &wishlistID, (*string)(nil), (*string)(nil), "u-1", req.Content, now, false))
+			AddRow("c-2", &wishlistID, (*string)(nil), (*string)(nil), ptr("u-1"), req.Content, now, false))
 
 	got, err := svc.Create(context.Background(), "u-1", req)
 
@@ -81,7 +84,7 @@ func Test_Create_Item(t *testing.T) {
 	mock.ExpectQuery(`INSERT INTO comments`).
 		WithArgs(req.WishlistID, req.ItemID, req.ParentID, "u-1", req.Content, req.IsAnonymous).
 		WillReturnRows(pgxmock.NewRows(commentRowColumns).
-			AddRow("c-3", (*string)(nil), &itemID, (*string)(nil), "u-1", req.Content, now, false))
+			AddRow("c-3", (*string)(nil), &itemID, (*string)(nil), ptr("u-1"), req.Content, now, false))
 
 	got, err := svc.Create(context.Background(), "u-1", req)
 
@@ -104,8 +107,8 @@ func Test_ListByWishlistID(t *testing.T) {
 	mock.ExpectQuery(`FROM comments WHERE wishlist_id = \$1`).
 		WithArgs("wl-1").
 		WillReturnRows(pgxmock.NewRows(commentRowColumns).
-			AddRow("c-1", &wishlistID, (*string)(nil), (*string)(nil), "u-1", "hi", now, false).
-			AddRow("c-2", &wishlistID, (*string)(nil), &parentID, "u-2", "reply", now, false))
+			AddRow("c-1", &wishlistID, (*string)(nil), (*string)(nil), ptr("u-1"), "hi", now, false).
+			AddRow("c-2", &wishlistID, (*string)(nil), &parentID, ptr("u-2"), "reply", now, false))
 
 	got, err := svc.ListByWishlistID(context.Background(), "wl-1", "u-1")
 
@@ -130,8 +133,8 @@ func Test_ListByItemID(t *testing.T) {
 	mock.ExpectQuery(`FROM comments WHERE item_id = \$1`).
 		WithArgs("i-1").
 		WillReturnRows(pgxmock.NewRows(commentRowColumns).
-			AddRow("c-1", (*string)(nil), &itemID, (*string)(nil), "u-1", "hi", now, false).
-			AddRow("c-2", (*string)(nil), &itemID, &parentID, "u-2", "reply", now, false))
+			AddRow("c-1", (*string)(nil), &itemID, (*string)(nil), ptr("u-1"), "hi", now, false).
+			AddRow("c-2", (*string)(nil), &itemID, &parentID, ptr("u-2"), "reply", now, false))
 
 	got, err := svc.ListByItemID(context.Background(), "i-1", "u-1")
 
@@ -179,7 +182,7 @@ func Test_GetOwned(t *testing.T) {
 	mock.ExpectQuery(`SELECT (.+) FROM comments WHERE id = \$1`).
 		WithArgs("c-1").
 		WillReturnRows(pgxmock.NewRows(commentRowColumns).
-			AddRow("c-1", &wishlistID, (*string)(nil), (*string)(nil), "u-1", "hi", now, false))
+			AddRow("c-1", &wishlistID, (*string)(nil), (*string)(nil), ptr("u-1"), "hi", now, false))
 
 	got, err := svc.GetOwned(context.Background(), "u-1", "c-1")
 
@@ -217,7 +220,7 @@ func Test_GetOwned_Forbidden(t *testing.T) {
 	mock.ExpectQuery(`SELECT (.+) FROM comments WHERE id = \$1`).
 		WithArgs("c-1").
 		WillReturnRows(pgxmock.NewRows(commentRowColumns).
-			AddRow("c-1", &wishlistID, (*string)(nil), (*string)(nil), "someone-else", "hi", now, false))
+			AddRow("c-1", &wishlistID, (*string)(nil), (*string)(nil), ptr("someone-else"), "hi", now, false))
 
 	_, err := svc.GetOwned(context.Background(), "u-1", "c-1")
 
@@ -237,13 +240,13 @@ func Test_Update(t *testing.T) {
 	mock.ExpectQuery(`SELECT (.+) FROM comments WHERE id = \$1`).
 		WithArgs("c-1").
 		WillReturnRows(pgxmock.NewRows(commentRowColumns).
-			AddRow("c-1", &wishlistID, (*string)(nil), (*string)(nil), "u-1", "old", now, false))
+			AddRow("c-1", &wishlistID, (*string)(nil), (*string)(nil), ptr("u-1"), "old", now, false))
 
 	newContent := "edited"
 	mock.ExpectQuery(`UPDATE comments`).
 		WithArgs(newContent, "c-1").
 		WillReturnRows(pgxmock.NewRows(commentRowColumns).
-			AddRow("c-1", &wishlistID, (*string)(nil), (*string)(nil), "u-1", newContent, now, false))
+			AddRow("c-1", &wishlistID, (*string)(nil), (*string)(nil), ptr("u-1"), newContent, now, false))
 
 	got, err := svc.Update(context.Background(), "u-1", "c-1", UpdateCommentRequest{Content: &newContent})
 
@@ -266,7 +269,7 @@ func Test_Update_Forbidden(t *testing.T) {
 	mock.ExpectQuery(`SELECT (.+) FROM comments WHERE id = \$1`).
 		WithArgs("c-1").
 		WillReturnRows(pgxmock.NewRows(commentRowColumns).
-			AddRow("c-1", &wishlistID, (*string)(nil), (*string)(nil), "someone-else", "old", now, false))
+			AddRow("c-1", &wishlistID, (*string)(nil), (*string)(nil), ptr("someone-else"), "old", now, false))
 
 	_, err := svc.Update(context.Background(), "u-1", "c-1", UpdateCommentRequest{})
 
@@ -294,7 +297,7 @@ func Test_Create_Reply(t *testing.T) {
 	mock.ExpectQuery(`INSERT INTO comments`).
 		WithArgs(req.WishlistID, req.ItemID, req.ParentID, "u-1", req.Content, req.IsAnonymous).
 		WillReturnRows(pgxmock.NewRows(commentRowColumns).
-			AddRow("c-2", &wishlistID, (*string)(nil), &parentID, "u-1", req.Content, now, false))
+			AddRow("c-2", &wishlistID, (*string)(nil), &parentID, ptr("u-1"), req.Content, now, false))
 
 	got, err := svc.Create(context.Background(), "u-1", req)
 
@@ -385,7 +388,7 @@ func expectDeleteLookup(mock pgxmock.PgxPoolIface, content string) {
 	mock.ExpectQuery(`SELECT c.author_id, c.content, w.user_id FROM comments c`).
 		WithArgs("c-1").
 		WillReturnRows(pgxmock.NewRows([]string{"author_id", "content", "user_id"}).
-			AddRow("u-author", content, "u-owner"))
+			AddRow(ptr("u-author"), content, "u-owner"))
 }
 
 // Test that the author can delete their comment with no replies outright
@@ -470,9 +473,10 @@ func Test_BuildCommentForest_Anonymous(t *testing.T) {
 	t.Parallel()
 
 	now := time.Now()
+	u1, u2 := "u-1", "u-2"
 	comments := []Comment{
-		{ID: "c-1", AuthorID: "u-1", Content: "named", CreatedAt: now},
-		{ID: "c-2", AuthorID: "u-2", Content: "secret", IsAnonymous: true, CreatedAt: now},
+		{ID: "c-1", AuthorID: &u1, Content: "named", CreatedAt: now},
+		{ID: "c-2", AuthorID: &u2, Content: "secret", IsAnonymous: true, CreatedAt: now},
 	}
 
 	asOwner := buildCommentForest(comments, "u-owner")
@@ -487,4 +491,70 @@ func Test_BuildCommentForest_Anonymous(t *testing.T) {
 	asAuthor := buildCommentForest(comments, "u-2")
 	assert.Nil(t, asAuthor[1].AuthorID, "author id is never sent for anonymous comments")
 	assert.True(t, asAuthor[1].IsMine)
+}
+
+// Test that a comment whose author's account was deleted (author_id set to
+// NULL) still shows, with its replies, but belongs to nobody
+func Test_BuildCommentForest_DeletedAuthor(t *testing.T) {
+	t.Parallel()
+
+	parentID := "c-1"
+	replier := "u-2"
+	comments := []Comment{
+		{ID: "c-1", AuthorID: nil, Content: "from a deleted account"},
+		{ID: "c-2", AuthorID: &replier, ParentID: &parentID, Content: "reply"},
+	}
+
+	got := buildCommentForest(comments, "u-2")
+	require.Len(t, got, 1)
+	assert.Nil(t, got[0].AuthorID)
+	assert.False(t, got[0].IsDeleted, "the comment's content is kept")
+	assert.False(t, got[0].IsMine)
+	require.Len(t, got[0].Children, 1, "the replies are kept")
+	assert.True(t, got[0].Children[0].IsMine)
+}
+
+// Test that nobody counts as the author of a comment with no author, not
+// even a caller with an empty user id
+func Test_Comment_IsAuthor(t *testing.T) {
+	t.Parallel()
+
+	author := "u-1"
+	assert.True(t, Comment{AuthorID: &author}.isAuthor("u-1"))
+	assert.False(t, Comment{AuthorID: &author}.isAuthor("u-2"))
+	assert.False(t, Comment{AuthorID: nil}.isAuthor("u-1"))
+	assert.False(t, Comment{AuthorID: nil}.isAuthor(""))
+}
+
+// Test that a comment whose author's account was deleted (author_id NULL)
+// can still be removed by the wishlist owner, but by nobody else
+func Test_Delete_DeletedAuthor(t *testing.T) {
+	t.Parallel()
+
+	lookup := func(mock pgxmock.PgxPoolIface) {
+		mock.ExpectQuery(`SELECT c.author_id, c.content, w.user_id`).
+			WithArgs("c-1").
+			WillReturnRows(pgxmock.NewRows([]string{"author_id", "content", "user_id"}).
+				AddRow((*string)(nil), "hi", "u-owner"))
+	}
+
+	t.Run("owner can delete", func(t *testing.T) {
+		mock := newMockPool(t)
+		svc := NewService(mock)
+		lookup(mock)
+		mock.ExpectExec(`DELETE FROM comments`).
+			WithArgs("c-1").
+			WillReturnResult(pgxmock.NewResult("DELETE", 1))
+
+		require.NoError(t, svc.Delete(context.Background(), "u-owner", "c-1"))
+	})
+
+	t.Run("anyone else is forbidden", func(t *testing.T) {
+		mock := newMockPool(t)
+		svc := NewService(mock)
+		lookup(mock)
+
+		err := svc.Delete(context.Background(), "u-other", "c-1")
+		assert.ErrorIs(t, err, apperr.ErrForbidden)
+	})
 }

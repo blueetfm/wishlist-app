@@ -24,12 +24,14 @@ func validateContent(content string) string {
 // Comment matches the Comment schema in docs/swagger.yaml. It is polymorphic
 // (attached to either a wishlist or an item) and can be threaded via ParentID.
 type Comment struct {
-	ID         string    `json:"id"`
-	AuthorID   string    `json:"author_id"`
-	WishlistID *string   `json:"wishlist_id"`
-	ItemID     *string   `json:"item_id"`
-	ParentID   *string   `json:"parent_id"`
-	Content    string    `json:"content"`
+	ID string `json:"id"`
+	// AuthorID is nil when the author's account was deleted (author_id is
+	// ON DELETE SET NULL, so their comments and the replies under them stay).
+	AuthorID   *string `json:"author_id"`
+	WishlistID *string `json:"wishlist_id"`
+	ItemID     *string `json:"item_id"`
+	ParentID   *string `json:"parent_id"`
+	Content    string  `json:"content"`
 	// IsAnonymous hides AuthorID from everyone else when listing comments.
 	IsAnonymous bool      `json:"is_anonymous"`
 	CreatedAt   time.Time `json:"created_at"`
@@ -58,7 +60,8 @@ type UpdateCommentRequest struct {
 type CommentTree struct {
 	ID      string `json:"id"`
 	Content string `json:"content"`
-	// AuthorID is nil when the comment is anonymous or deleted.
+	// AuthorID is nil when the comment is anonymous or deleted, or its
+	// author's account was deleted.
 	AuthorID    *string   `json:"author_id"`
 	IsAnonymous bool      `json:"is_anonymous"`
 	CreatedAt   time.Time `json:"created_at"`
@@ -69,4 +72,11 @@ type CommentTree struct {
 	// content) only so its replies stay threaded.
 	IsDeleted bool          `json:"is_deleted"`
 	Children  []CommentTree `json:"children"`
+}
+
+// isAuthor reports whether userID wrote c. A comment whose author's account
+// was deleted (nil AuthorID) belongs to nobody, so only the wishlist owner
+// can still delete it, and nobody can edit it.
+func (c Comment) isAuthor(userID string) bool {
+	return userID != "" && c.AuthorID != nil && *c.AuthorID == userID
 }

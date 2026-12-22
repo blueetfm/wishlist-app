@@ -69,13 +69,12 @@ func buildCommentNode(comment Comment, childrenOf map[string][]Comment, viewerID
 		Content:     comment.Content,
 		IsAnonymous: comment.IsAnonymous,
 		CreatedAt:   comment.CreatedAt,
-		IsMine:      !isDeleted && viewerID != "" && comment.AuthorID == viewerID,
+		IsMine:      !isDeleted && comment.isAuthor(viewerID),
 		IsDeleted:   isDeleted,
 		Children:    []CommentTree{}, // Initialize as empty slice instead of nil for better JSON serialization
 	}
 	if !isDeleted && !comment.IsAnonymous {
-		authorID := comment.AuthorID
-		node.AuthorID = &authorID
+		node.AuthorID = comment.AuthorID // nil if the author's account was deleted
 	}
 
 	// fetch children for the current comment ID
@@ -202,7 +201,7 @@ func (s *Service) GetOwned(ctx context.Context, userID, commentID string) (*Comm
 	if c.Content == tombstoneContent {
 		return nil, apperr.ErrNotFound
 	}
-	if c.AuthorID != userID {
+	if !c.isAuthor(userID) {
 		return nil, apperr.ErrForbidden
 	}
 	return &c, nil
@@ -243,7 +242,9 @@ func (s *Service) Update(ctx context.Context, userID, commentID string, req Upda
 // Returns ErrNotFound if it doesn't exist or was already deleted,
 // ErrForbidden if userID is neither the author nor the wishlist owner.
 func (s *Service) Delete(ctx context.Context, userID, commentID string) error {
-	var authorID, content, ownerID string
+	// authorID is a pointer: it is NULL once the author's account is deleted.
+	var authorID *string
+	var content, ownerID string
 	err := s.pool.QueryRow(ctx, `
 		SELECT c.author_id, c.content, w.user_id
 		FROM comments c
@@ -257,7 +258,8 @@ func (s *Service) Delete(ctx context.Context, userID, commentID string) error {
 	if err != nil {
 		return err
 	}
-	if userID != authorID && userID != ownerID {
+	isAuthor := authorID != nil && *authorID == userID
+	if !isAuthor && userID != ownerID {
 		return apperr.ErrForbidden
 	}
 

@@ -61,9 +61,11 @@ func main() {
 	mux := routes.NewRouter(deps)
 
 	corsHandler := cors.New(cors.Options{
-		AllowedOrigins:   cfg.AllowedOrigins,
-		AllowedMethods:   []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete},
-		AllowedHeaders:   []string{"Authorization", "Content-Type", "Idempotency-Key", httpx.ShareTokenHeader},
+		AllowedOrigins: cfg.AllowedOrigins,
+		AllowedMethods: []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete},
+		AllowedHeaders: []string{"Authorization", "Content-Type", "Idempotency-Key", httpx.ShareTokenHeader},
+		// Lets the frontend read how long to wait after a 429
+		ExposedHeaders:   []string{"Retry-After"},
 		AllowCredentials: true,
 	})
 

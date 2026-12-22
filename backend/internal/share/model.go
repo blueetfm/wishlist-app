@@ -15,6 +15,8 @@ type Share struct {
 // GuestWishlistDetail is the guest-safe view of a wishlist plus its items, returned by the public
 // /shared/{shareToken} endpoint.
 type GuestWishlistDetail struct {
+	// ID lets guests fetch the wishlist's comments (with their share token).
+	ID          string      `json:"id"`
 	Title       string      `json:"title"`
 	Description string      `json:"description"`
 	ShareToken  string      `json:"share_token"`

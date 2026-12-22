@@ -106,6 +106,7 @@ func (s *Service) ResolvePublic(ctx context.Context, token, viewerID string) (*G
 	}
 
 	return &GuestWishlistDetail{
+		ID:          w.ID,
 		Title:       w.Title,
 		Description: w.Description,
 		ShareToken:  w.ShareToken,

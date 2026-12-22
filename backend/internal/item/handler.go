@@ -37,6 +37,35 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, item)
 }
 
+// List handles GET /api/v1/wishlists/{wishlistId}/items: every item in a
+// wishlist the caller owns, oldest first. Claims and split interests are
+// stripped when the owner has turned on HideClaimsFromOwner.
+func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserID(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, "missing authenticated user")
+		return
+	}
+
+	wishlistID := r.PathValue("wishlistId")
+	owned, err := h.wishlists.GetOwned(r.Context(), userID, wishlistID)
+	if err != nil {
+		httpx.WriteServiceError(w, err)
+		return
+	}
+
+	items, err := h.service.ListByWishlist(r.Context(), wishlistID, userID)
+	if err != nil {
+		log.Printf("items.List: %v", err)
+		httpx.WriteError(w, http.StatusInternalServerError, "failed to list items")
+		return
+	}
+	if owned.HideClaimsFromOwner {
+		items = HideClaimsForOwner(items)
+	}
+	httpx.WriteJSON(w, http.StatusOK, items)
+}
+
 // Create handles POST /api/v1/wishlists/{wishlistId}/items.
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	userID, ok := middleware.UserID(r.Context())

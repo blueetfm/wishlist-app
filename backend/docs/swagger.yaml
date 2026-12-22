@@ -144,6 +144,31 @@ paths:
           $ref: "#/components/responses/NotFound"
 
   /wishlists/{wishlistId}/items:
+    get:
+      tags: [items]
+      summary: List a wishlist's items
+      description: >
+        Lists every item in a wishlist owned by the authenticated user, oldest
+        first. If the wishlist has hide_claims_from_owner enabled, each item's
+        `claim` is null and `split_interests` is empty.
+      operationId: listItems
+      parameters:
+        - $ref: "#/components/parameters/WishlistId"
+      responses:
+        "200":
+          description: The wishlist's items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Item"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
     post:
       tags: [items]
       summary: Add an item to a wishlist
@@ -866,6 +891,10 @@ components:
         Guest-safe view of a shared wishlist and its items, returned by
         /shared/{shareToken}. Omits the owner's id and settings.
       properties:
+        id:
+          type: string
+          format: uuid
+          description: The wishlist's id, for fetching its comments with the share token.
         title:
           type: string
         description:
@@ -1102,6 +1131,8 @@ components:
         author_id:
           type: string
           format: uuid
+          nullable: true
+          description: Null if the author's account was deleted.
         wishlist_id:
           nullable: true
           type: string
@@ -1144,7 +1175,8 @@ components:
           nullable: true
           description: >-
             Null if the comment is anonymous or deleted, for every viewer
-            (including the author and the wishlist owner).
+            (including the author and the wishlist owner), or if the
+            author's account was deleted.
         is_anonymous:
           type: boolean
         created_at:

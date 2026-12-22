@@ -74,6 +74,7 @@ func NewRouter(deps Dependencies) *http.ServeMux {
 	mux.Handle("DELETE /api/v1/wishlists/{wishlistId}", auth(writeLimit(http.HandlerFunc(wishlistHandler.Delete))))
 
 	// 2. Wishlist item services
+	mux.Handle("GET /api/v1/wishlists/{wishlistId}/items", auth(readLimit(http.HandlerFunc(itemHandler.List))))
 	mux.Handle("POST /api/v1/wishlists/{wishlistId}/items", auth(writeLimit(idempotent(http.HandlerFunc(itemHandler.Create)))))
 	mux.Handle("GET /api/v1/wishlists/{wishlistId}/items/{itemId}", auth(readLimit(http.HandlerFunc(itemHandler.Get))))
 	mux.Handle("PUT /api/v1/wishlists/{wishlistId}/items/{itemId}", auth(writeLimit(http.HandlerFunc(itemHandler.Update))))
