@@ -21,7 +21,7 @@ func NewService(pool db.Pool) *Service {
 }
 
 // tombstoneContent is the content of a deleted comment that still has
-// replies. 
+// replies.
 const tombstoneContent = ""
 
 const commentColumns = `id, wishlist_id, item_id, parent_id, author_id, content, created_at, is_anonymous`
@@ -157,6 +157,7 @@ func (s *Service) ListByItemID(ctx context.Context, itemID, viewerID string) ([]
 //     ("wishlist_id" or "item_id") equals id, oldest first
 //  2. each row is scanned into a Comment struct, collected in a slice/array.
 //  3. once all rows read, buildCommentForest nests them by parent_id
+//
 // wishlistOrItemId is a column name inserted into the SQL text, so it must
 // be a trusted constant, never user input.
 func (s *Service) listThread(ctx context.Context, wishlistOrItemId, id, viewerID string) ([]CommentTree, error) {

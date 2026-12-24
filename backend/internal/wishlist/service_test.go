@@ -39,8 +39,8 @@ func newMockPool(t *testing.T) pgxmock.PgxPoolIface {
 	// 4. each test will schedule its own cleanup, instead of having to call
 	// `defer mock.Close()` in each test
 	t.Cleanup(func() {
-        assert.NoError(t, mock.ExpectationsWereMet())
-    })
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
 
 	return mock
 }
@@ -62,10 +62,10 @@ func Test_Create(t *testing.T) {
 	mock.ExpectQuery(`INSERT INTO wishlists`).
 		WithArgs("user-1", req.Title, req.Description).
 		WillReturnRows(pgxmock.NewRows(wishlistRowColumns).
-			// populating my fake db 
+			// populating my fake db
 			AddRow("wl-1", "user-1", req.Title, req.Description, "tok", false, false, now))
 
-	// 5. calls service with a blank context 
+	// 5. calls service with a blank context
 	got, err := svc.Create(context.Background(), "user-1", req)
 
 	// 6. asserts
@@ -215,7 +215,7 @@ func Test_Update(t *testing.T) {
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
-// Test returning ErrForbidden when users somehow attempt to update a wishlist 
+// Test returning ErrForbidden when users somehow attempt to update a wishlist
 // that does not belong to them
 func Test_Update_NotOwned(t *testing.T) {
 	t.Parallel()

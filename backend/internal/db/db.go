@@ -12,7 +12,7 @@ import (
 
 // Use a Pool interface
 // *pgxpool.Pool can easily implement this interface, but importantly,
-// this allows unit testing to substitute with a mock 
+// this allows unit testing to substitute with a mock
 // without needing a real, live Postgres connection.
 type Pool interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row

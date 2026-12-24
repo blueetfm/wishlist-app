@@ -31,8 +31,10 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if req.Title == "" {
-		httpx.WriteError(w, http.StatusBadRequest, "title is required")
+
+	// validate wishlist title, description
+	if msg := req.validate(); msg != "" {
+		httpx.WriteError(w, http.StatusBadRequest, msg)
 		return
 	}
 
@@ -87,6 +89,12 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	var req UpdateWishlistRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	// validate wishlist title, description
+	if msg := req.validate(); msg != "" {
+		httpx.WriteError(w, http.StatusBadRequest, msg)
 		return
 	}
 

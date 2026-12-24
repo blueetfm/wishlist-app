@@ -1,12 +1,13 @@
 package comment
 
 import (
+	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
 )
 
-// MaxContentLength is the most characters (runes) a comment may contain.
+// MaxContentLength is the most characters (runes) a comment may contain, matches frontend
 const MaxContentLength = 2000
 
 // validateContent returns a user-facing error message if content is blank
@@ -16,7 +17,7 @@ func validateContent(content string) string {
 		return "content is required"
 	}
 	if utf8.RuneCountInString(content) > MaxContentLength {
-		return "content must be at most 2000 characters"
+		return fmt.Sprintf("content must be at most %d", MaxContentLength)
 	}
 	return ""
 }

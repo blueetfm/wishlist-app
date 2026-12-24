@@ -56,8 +56,7 @@ func NewRouter(deps Dependencies) *http.ServeMux {
 	embedLimit := middleware.NewRateLimiter(6*time.Second, 5).RateLimit // ~10/min
 	// e. public share links, per IP: no login, so no user id to limit by
 	guestLimit := middleware.NewRateLimiter(time.Second, 30).RateLimitByIP(deps.TrustedIPHeader) // ~60/min
-	
-	
+
 	wishlistHandler := wishlist.NewHandler(deps.WishlistService)
 	itemHandler := item.NewHandler(deps.ItemService, deps.WishlistService)
 	claimHandler := item.NewClaimHandler(deps.ClaimService, deps.ItemService, deps.WishlistService)

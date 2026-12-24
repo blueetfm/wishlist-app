@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	fetchTimeout  = 5 * time.Second
-	maxBodyBytes  = 2 << 20 // 2MB, avoids reading unbounded/huge responses
+	fetchTimeout = 5 * time.Second
+	maxBodyBytes = 2 << 20 // 2MB, avoids reading unbounded/huge responses
 )
 
 // Service scrapes Open Graph metadata from a caller-supplied URL.

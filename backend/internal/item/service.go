@@ -231,7 +231,7 @@ func (s *Service) Delete(ctx context.Context, ownerID, wishlistID, itemID string
 }
 
 // HideClaimsForOwner is only called for owners of wishlists,
-// and strips claim and split-interest data from items when 
+// and strips claim and split-interest data from items when
 // (Wishlist.HideClaimsFromOwner) is checked
 func HideClaimsForOwner(items []Item) []Item {
 	sanitized := make([]Item, len(items))

@@ -2,9 +2,13 @@ package item
 
 import (
 	"context"
+	"errors"
 
+	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/blueetfm/wishlist-app/backend/internal/apperr"
 	"github.com/blueetfm/wishlist-app/backend/internal/db"
 )
 
@@ -26,15 +30,22 @@ func scanSplitInterestEntry(row pgx.Row) (SplitInterestEntry, error) {
 	return s, err
 }
 
-// Create inserts a new split interest entry into the database.
-func (s *SplitService) Create(ctx context.Context, userId string, req SplitInterestRequest) (*SplitInterestEntry, error) {
+// Create inserts a new split interest entry into the database. itemID must be
+// the one the caller checked access for (the URL's itemId), like ClaimService.Create.
+// Fails with ErrConflict if userID has already joined this item's split.
+func (s *SplitService) Create(ctx context.Context, itemID, userID, socialHandle string) (*SplitInterestEntry, error) {
 	row := s.pool.QueryRow(ctx, `
 		INSERT INTO split_interests (item_id, user_id, social_handle)
 		VALUES ($1, $2, $3)
-		RETURNING `+splitColumns, req.ItemID, userId, req.SocialHandle)
+		RETURNING `+splitColumns, itemID, userID, socialHandle)
 
 	split, err := scanSplitInterestEntry(row)
 	if err != nil {
+		// unique_violation (SQLSTATE 23505) on (item_id, user_id): already joined.
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == pgerrcode.UniqueViolation {
+			return nil, apperr.ErrConflict
+		}
 		return nil, err
 	}
 	return &split, nil

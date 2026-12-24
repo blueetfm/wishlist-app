@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -55,8 +56,9 @@ func (s *ClaimService) Create(ctx context.Context, itemID, userID string, messag
 	row := s.pool.QueryRow(ctx, query, itemID, userID, message)
 	c, err := scanClaim(row)
 	if err != nil {
+		// unique_violation (SQLSTATE 23505): the item already has a claim
 		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		if errors.As(err, &pgErr) && pgErr.Code == pgerrcode.UniqueViolation {
 			return nil, apperr.ErrConflict
 		}
 		return nil, err

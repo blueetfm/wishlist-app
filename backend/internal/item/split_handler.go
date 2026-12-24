@@ -2,8 +2,8 @@ package item
 
 import (
 	"encoding/json"
-	"log"
 	"net/http"
+	"strings"
 
 	"github.com/blueetfm/wishlist-app/backend/internal/httpx"
 	"github.com/blueetfm/wishlist-app/backend/internal/transport/middleware"
@@ -46,20 +46,20 @@ func (h *SplitHandler) Create(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	// itemId always comes from the URL, never the request body
-	req.ItemID = itemID
+	// trim before validating, so the value checked is the value stored
+	req.SocialHandle = strings.TrimSpace(req.SocialHandle)
 
-	if req.SocialHandle == "" {
-		httpx.WriteError(w, http.StatusBadRequest, "social handle is required")
+	if msg := req.validate(); msg != "" {
+		httpx.WriteError(w, http.StatusBadRequest, msg)
 		return
 	}
 
-	split, err := h.service.Create(r.Context(), userID, req)
+	split, err := h.service.Create(r.Context(), itemID, userID, req.SocialHandle)
 	if err != nil {
-		log.Printf("split.Create: %v", err)
-		httpx.WriteError(w, http.StatusInternalServerError, "failed to create split interest")
+		httpx.WriteServiceError(w, err)
 		return
 	}
+
 	split.IsMine = true
 	httpx.WriteJSON(w, http.StatusCreated, split)
 }

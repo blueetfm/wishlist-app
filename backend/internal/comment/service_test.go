@@ -35,8 +35,8 @@ func newMockPool(t *testing.T) pgxmock.PgxPoolIface {
 	// 4. each test will schedule its own cleanup, instead of having to call
 	// `defer mock.Close()` in each test
 	t.Cleanup(func() {
-        assert.NoError(t, mock.ExpectationsWereMet())
-    })
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
 
 	return mock
 }
@@ -92,7 +92,6 @@ func Test_Create_Item(t *testing.T) {
 	assert.Equal(t, "c-3", got.ID)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
-
 
 // Test listing comments for a wishlist nests replies under their parent
 func Test_ListByWishlistID(t *testing.T) {

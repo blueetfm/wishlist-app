@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/blueetfm/wishlist-app/backend/internal/httpx"
 	"github.com/blueetfm/wishlist-app/backend/internal/transport/middleware"
@@ -47,13 +48,22 @@ func (h *ClaimHandler) Post(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// trim before validating, so the value checked is the value stored
+	req.Message = strings.TrimSpace(req.Message)
+
+	// validate claim message
+	if msg := req.validate(); msg != "" {
+		httpx.WriteError(w, http.StatusBadRequest, msg)
+		return
+	}
+
 	claim, err := h.service.Create(r.Context(), itemID, userID, req.Message)
 	if err != nil {
 		httpx.WriteServiceError(w, err)
 		return
 	}
 	claim.IsMine = true
-	httpx.WriteJSON(w, http.StatusOK, claim)
+	httpx.WriteJSON(w, http.StatusCreated, claim)
 }
 
 // Delete handles DELETE /api/v1/wishlists/{wishlistId}/items/{itemId}/claim.

@@ -85,8 +85,13 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if req.Name == "" {
-		httpx.WriteError(w, http.StatusBadRequest, "name is required")
+
+	// trim before validating, so the value checked is the value stored
+	req.trimURLs()
+
+	// validate item name, description, price, productURL, imageURL
+	if msg := req.validate(); msg != "" {
+		httpx.WriteError(w, http.StatusBadRequest, msg)
 		return
 	}
 
@@ -110,6 +115,15 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	var req UpdateItemRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	// trim before validating, so the value checked is the value stored
+	req.trimURLs()
+
+	// validate item name, description, price, productURL, imageURL
+	if msg := req.validate(); msg != "" {
+		httpx.WriteError(w, http.StatusBadRequest, msg)
 		return
 	}
 
