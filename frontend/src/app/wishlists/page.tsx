@@ -5,9 +5,13 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { StylizedButton } from "@/components/ui/stylized-button";
 import WishlistCard from "@/components/wishlist-card/wishlist-card";
+import GiftBox from "@/components/gift-box/gift-box";
+import { Sparkle } from "@/components/sparkle/sparkle";
+import { useToast } from "@/components/wishlist-view/toast";
 import { useAuth } from "@/hooks/Auth";
 import { useIsMobile } from "@/hooks/isMobile";
 import { API_BASE_URL } from "@/config/api"
+import { api } from "@/lib/api";
 import type { Wishlist } from "@/types/wishlist";
 import { WishlistListSchema } from "@/types/wishlist";
 import "./page.css";
@@ -19,6 +23,7 @@ export default function Page() {
     const [wishlists, setWishlists] = useState<Wishlist[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isCreating, setIsCreating] = useState(false);
+    const { show: showError, toast } = useToast();
 
     // 1. use a ref to generate an idempotency key once per click
     // refs survives re-renders, and it doesn't trigger unnecssary re-renders
@@ -93,6 +98,17 @@ export default function Page() {
     }
 
 
+    // 3. Delete a wishlist (the card asks for confirmation first)
+    const handleDeleteWishlist = async (wishlist: Wishlist) => {
+        try {
+            await api(`/wishlists/${wishlist.id}`, { method: "DELETE", token: session?.access_token });
+            setWishlists((prev) => prev.filter((w) => w.id !== wishlist.id));
+        } catch (error) {
+            showError(error);
+            throw error; // tells the card to stay put
+        }
+    }
+
     useEffect(() => {
         if (!session) {
             return;
@@ -103,7 +119,7 @@ export default function Page() {
             if (data) {
                 // sort wishlists by created_at timestamp, descending (newest first)
                 setWishlists(
-                    [...data].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+                    [...data].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
                 );
             }
             setIsLoading(false);
@@ -111,53 +127,64 @@ export default function Page() {
     }, [session]);
 
     return (
-        <main className="page">
-            <div className="page__content">
-                {isMobile ? 
-                    <div className="page__title-row">
-                        <h1 className="page__heading">My Wishlists</h1>
+        <main className="wishlists-page">
+            <div className="wishlists-page__content">
+                <div className="wishlists-page__title-row">
+                    <div className="wishlists-page__title-block">
+                        <p className="wishlists-page__eyebrow">
+                            <Sparkle size={12} color="var(--brand-coral)" />
+                            Your collection
+                        </p>
+                        <h1 className="wishlists-page__heading">My Wishlists</h1>
+                    </div>
+                    {isMobile ? (
                         <button
-                            className="page__create-button"
+                            className="wishlists-page__create-button"
                             onClick={handleCreateWishlist}
                             disabled={isCreating}
                             aria-label="Create a new wishlist"
                         >
-                            <Plus strokeWidth={1.5} />
+                            <Plus strokeWidth={2} />
                         </button>
-                    </div>
-                : <div className="page__title-row">
-                    <h1 className="page__heading">My Wishlists</h1>
-                    <StylizedButton variant="solid" size="sm" onClick={handleCreateWishlist} disabled={isCreating}>
-                        + Create a new wishlist
-                    </StylizedButton>
+                    ) : (
+                        <StylizedButton variant="solid" size="sm" onClick={handleCreateWishlist} disabled={isCreating}>
+                            <Plus size={16} strokeWidth={2.25} /> New wishlist
+                        </StylizedButton>
+                    )}
                 </div>
-                
-                }
-                
 
-                <div className="page__divider">
-                    <div className="page__divider-line"></div>
-                </div>
+                <div className="wishlists-page__divider" />
 
                 {isLoading ? (
-                    <p className="page__empty-subtext">Loading your wishlists...</p>
+                    <div className="wishlists-page__wishlist-list" aria-busy="true" aria-label="Loading your wishlists">
+                        {[0, 1, 2].map((i) => (
+                            <div key={i} className="wishlists-page__skeleton" />
+                        ))}
+                    </div>
                 ) : wishlists.length === 0 ? (
-                    <div className="page__empty-state">
-                        <p className="page__empty-subtext">
-                            You don&apos;t have any wishlists yet.
+                    <div className="wishlists-page__empty-state">
+                        <div className="wishlists-page__empty-box">
+                            <GiftBox boxClassName="wishlists-page__empty-gift" ribbonStrokeWidth={16}>
+                                <Sparkle size={36} color="var(--brand-apricot)" />
+                            </GiftBox>
+                        </div>
+                        <h2 className="wishlists-page__empty-heading">Nothing on the list yet</h2>
+                        <p className="wishlists-page__empty-subtext">
+                            Start a wishlist, add the things you&apos;ve been eyeing, then share it with friends.
                         </p>
                         <StylizedButton variant="solid" onClick={handleCreateWishlist} disabled={isCreating}>
                             Create your first wishlist
                         </StylizedButton>
                     </div>
                 ) : (
-                    <div className="page__wishlist-list">
+                    <div className="wishlists-page__wishlist-list">
                         {wishlists.map((wishlist) => (
-                            <WishlistCard key={wishlist.id} wishlist={wishlist} />
+                            <WishlistCard key={wishlist.id} wishlist={wishlist} onDelete={handleDeleteWishlist} />
                         ))}
                     </div>
                 )}
             </div>
+            {toast}
         </main>
     )
 }

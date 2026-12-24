@@ -1,9 +1,11 @@
 .not-found {
   position: relative;
+  flex: 1;
   width: 100%;
-  min-height: 700px;
+  min-height: 600px;
   display: flex;
   flex-direction: column;
+  padding: 1rem 1.25rem 3rem;
 }
 
 @media screen and (min-width: 768px) {
@@ -29,6 +31,7 @@
 }
 
 .not-found__box-wrapper {
+  position: relative;
   width: 12rem;
   transform: rotate(-2deg);
   transition: transform 0.3s ease-in-out;
@@ -38,6 +41,14 @@
   transform: rotate(0deg);
 }
 
+.not-found__sparkle {
+  position: absolute;
+  z-index: 2;
+}
+
+.not-found__sparkle--a { top: 1rem; right: -1.75rem; }
+.not-found__sparkle--b { bottom: 0.5rem; left: -1.5rem; animation-delay: -2s; }
+
 .not-found__box {
   min-height: 140px;
   display: flex;
@@ -46,13 +57,15 @@
 }
 
 .not-found__box-text {
-  font-family: var(--font-serif, serif);
+  font-family: var(--font-display), serif;
   font-size: 4rem;
-  color: #1d4b47;
+  color: var(--brand-coral);
+  font-style: italic;
 }
 
 .not-found__heading {
-  font-family: var(--font-serif, serif);
+  font-family: var(--font-display), serif;
+  font-weight: 500;
   font-size: 2.5rem;
   line-height: 1.1;
   color: #1e2423;
@@ -67,7 +80,7 @@
 
 .not-found__heading-italic {
   font-style: italic;
-  color: #214642;
+  color: var(--brand-teal);
 }
 
 .not-found__subtext {

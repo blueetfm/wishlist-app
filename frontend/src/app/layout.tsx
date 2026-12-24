@@ -1,14 +1,21 @@
 import type { Metadata } from "next";
-import { Playfair_Display } from "next/font/google";
+import { Bodoni_Moda, Jost } from "next/font/google";
 import "./globals.css";
 import "./layout.css";
-import patternImg from "../../public/pattern.png"
 import { BasicPage } from "@/components/basic-page/basic-page";
 import { AuthProvider } from "@/hooks/Auth";
 
-const playfairDisplay = Playfair_Display({
+// Display face: a high-contrast Didone, to echo the "wish list" wordmark in the logo.
+const bodoniModa = Bodoni_Moda({
   subsets: ["latin"],
-  variable: "--font-serif",
+  style: ["normal", "italic"],
+  variable: "--font-display",
+});
+
+// Body face: a clean geometric sans that sits quietly next to the Didone.
+const jost = Jost({
+  subsets: ["latin"],
+  variable: "--font-body",
 });
 
 export const metadata: Metadata = {
@@ -21,20 +28,12 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const bgStyle = {
-    backgroundColor: '#FFF9EE',
-    backgroundImage: `url('${patternImg.src}')`,
-    backgroundRepeat: 'repeat',
-    backgroundSize: '1000px',
-    minHeight: '100vh'
-  }
-
   return (
     <html lang="en">
       <head>
         <script src="https://accounts.google.com/gsi/client" async></script>
       </head>
-      <body style={bgStyle} className={`app-body ${playfairDisplay.variable}`}>
+      <body className={`app-body ${bodoniModa.variable} ${jost.variable}`}>
         <AuthProvider>
           <BasicPage>
             {children}

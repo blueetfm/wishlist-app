@@ -1,20 +1,22 @@
 "use client"
 
 import React from "react";
-import { useIsMobile } from "../../hooks/isMobile"
-import Giftbox from "../gift-box/gift-box"
+import Giftbox, { GiftBoxBannerStatus } from "../gift-box/gift-box"
 import ItemDescription from "./item-description"
-import CommentNode from "../comment/comment-node"
 import "./wishlist-item-detail.css"
 
 interface WishlistItemDetailProps {
-    children? : React.ReactNode
+    /** Extra content under the price: actions, comments. */
+    children?: React.ReactNode
     name: string
     description?: string
     price: number
-    imageUrl?: string
+    imageUrl?: string | null
+    embedImageUrl?: string | null
     imageAlt?: string
-    // comments: CommentNode[]
+    /** Sash text on the gift box, e.g. "Claimed". */
+    banner?: string
+    bannerStatus?: GiftBoxBannerStatus
 }
 
 export default function WishlistItemDetail({
@@ -23,37 +25,29 @@ export default function WishlistItemDetail({
     description,
     price,
     imageUrl,
-    imageAlt
-    // comments
+    embedImageUrl,
+    imageAlt,
+    banner,
+    bannerStatus
 }: WishlistItemDetailProps) {
-    const isMobile = useIsMobile()
-
+    // Flex row (gift box left, description right) from 768px up; 
+    // Gift box top, description down for 768px below
     return (
         <div className="wishlist-item-detail">
-            { isMobile ? (
-                <div className="wishlist-item-detail__column">  
-                {/* if on mobile, giftbox on top, container at the bottom */}
-                    <div className="wishlist-item-detail__giftbox">
-                        <Giftbox imageUrl={imageUrl} />
-                    </div>
-                    
-                    <ItemDescription title={name} description={description} price={price}>
-                        {children}
-                    </ItemDescription>
+            <div className="wishlist-item-detail__row">
+                <div className="wishlist-item-detail__giftbox">
+                    <Giftbox
+                        imageUrl={imageUrl}
+                        embedImageUrl={embedImageUrl}
+                        imageAlt={imageAlt ?? name}
+                        banner={banner}
+                        bannerStatus={bannerStatus}
+                    />
                 </div>
-            ): (
-                <div className="wishlist-item-detail__row">
-                    {/* Container on the left */}
-                    <div className="wishlist-item-detail__giftbox">
-                        <Giftbox imageUrl={imageUrl} />
-                    </div>
-                    {/* Container on the right, capped to the giftbox's height */}
-                    <ItemDescription title={name} description={description} price={price}>
-                        {children}
-                    </ItemDescription>
-                </div>
-            )}
-            
+                <ItemDescription title={name} description={description} price={price}>
+                    {children}
+                </ItemDescription>
+            </div>
         </div>
     );
 }

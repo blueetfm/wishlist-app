@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import "./basic-page.css";
 
 type SetHeaderActions = (node: React.ReactNode) => void;
@@ -20,24 +20,32 @@ export function useHeaderActions(node: React.ReactNode) {
 }
 
 export const BasicPage = ({children} : {children: React.ReactNode}) => {
-    const router = useRouter();
     const [headerActions, setHeaderActions] = useState<React.ReactNode>(null);
 
     return (
         <HeaderActionsContext.Provider value={setHeaderActions}>
-            <header className="basic-page__header">
-                <div className="basic-page__logo" onClick={() => router.push("/")}>
-                    <Image
-                        src="/logo-name.png"
-                        alt="Logo"
-                        width={125}
-                        height={125} />
+            <div className="basic-page">
+                <header className="basic-page__header">
+                    <Link href="/" className="basic-page__logo" aria-label="Wishlist home">
+                        {/* logo-name.png is square with lots of empty space above and below
+                            the artwork, so crop it to a banner with object-fit. */}
+                        <Image
+                            src="/logo-name.png"
+                            alt="wish list"
+                            width={500}
+                            height={500}
+                            priority
+                            className="basic-page__logo-img"
+                        />
+                    </Link>
+                    {headerActions && (
+                        <div className="basic-page__actions">{headerActions}</div>
+                    )}
+                </header>
+                <div className="basic-page__body">
+                    {children}
                 </div>
-                {headerActions && (
-                    <div className="basic-page__actions">{headerActions}</div>
-                )}
-            </header>
-            {children}
+            </div>
         </HeaderActionsContext.Provider>
     )
 }

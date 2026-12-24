@@ -1,34 +1,107 @@
 /* Unique container name to prevent collisions */
 .wishlist-card {
+  position: relative; /* containing block for the stretched link */
   display: flex;
   align-items: center;
   gap: 1rem;
   width: 100%;
   text-align: left;
-  background-color: #fff;
-  border: 2px solid rgba(33, 70, 66, 0.15);
-  border-radius: 1rem;
-  padding: 0.875rem 1.25rem;
-  cursor: pointer;
-  transition: border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
-  margin: 0 0 0.75rem 0;
+  background-color: var(--brand-paper);
+  border: 2px solid var(--brand-line);
+  border-radius: 1.25rem;
+  padding: 0.875rem 1.125rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
 }
 
 .wishlist-card:hover {
-  border-color: #214642;
-  box-shadow: 3px 3px 0px rgba(33, 70, 66, 0.15);
+  border-color: var(--brand-teal);
+  box-shadow: var(--shadow-hard);
+  transform: translate(-2px, -2px);
 }
 
+.wishlist-card:has(.wishlist-card__link:active) {
+  transform: translate(0, 0);
+  box-shadow: 1px 1px 0 var(--brand-teal);
+}
+
+.wishlist-card:has(.wishlist-card__link:focus-visible) {
+  outline: 2px solid var(--brand-coral);
+  outline-offset: 3px;
+}
+
+.wishlist-card--deleting {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* The title link covers the whole card, so clicking anywhere opens the wishlist */
+.wishlist-card__link {
+  color: inherit;
+  text-decoration: none;
+  outline: none; /* the card shows the focus ring instead */
+}
+
+.wishlist-card__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+/* Sits above the stretched link so it gets its own clicks */
+.wishlist-card__delete {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(33, 70, 66, 0.45);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.wishlist-card__delete:hover {
+  color: var(--brand-coral);
+  background-color: rgba(239, 84, 102, 0.1);
+}
+
+.wishlist-card__delete:focus-visible {
+  outline: 2px solid var(--brand-coral);
+  outline-offset: 2px;
+}
+
+.wishlist-card__spinner {
+  animation: wishlist-card-spin 0.8s linear infinite;
+}
+
+@keyframes wishlist-card-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Little sticky note with a gift on it, like the logo */
 .wishlist-card__icon {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 3rem;
+  height: 3rem;
   border-radius: 0.75rem;
-  background-color: rgba(33, 70, 66, 0.08);
-  color: #214642;
+  background-color: var(--brand-note);
+  border-top: 6px solid var(--brand-note-deep);
+  color: var(--brand-coral);
+  transform: rotate(-4deg);
+  transition: transform 0.2s ease;
+}
+
+.wishlist-card:hover .wishlist-card__icon {
+  transform: rotate(3deg) scale(1.05);
 }
 
 .wishlist-card__body {
@@ -36,7 +109,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.125rem;
+  gap: 0.2rem;
 }
 
 .wishlist-card__heading-row {
@@ -46,9 +119,11 @@
 }
 
 .wishlist-card__title {
-  font-size: 1rem;
+  font-family: var(--font-display), serif;
+  font-size: 1.25rem;
   font-weight: 600;
-  color: #1e2423;
+  line-height: 1.2;
+  color: var(--brand-ink);
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -60,16 +135,16 @@
   font-size: 0.6875rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #214642;
-  background-color: rgba(33, 70, 66, 0.1);
+  letter-spacing: 0.08em;
+  color: #2f5f51;
+  background-color: rgba(111, 163, 147, 0.22);
   border-radius: 999px;
-  padding: 0.125rem 0.5rem;
+  padding: 0.15rem 0.55rem;
 }
 
 .wishlist-card__description {
-  font-size: 0.8125rem;
-  color: rgba(30, 36, 35, 0.65);
+  font-size: 0.875rem;
+  color: var(--brand-ink-soft);
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -78,8 +153,26 @@
 
 .wishlist-card__date {
   flex-shrink: 0;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: rgba(33, 70, 66, 0.6);
   margin: 0 0 0 auto;
   padding-left: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.wishlist-card__chevron {
+  flex-shrink: 0;
+  color: rgba(33, 70, 66, 0.45);
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.wishlist-card:hover .wishlist-card__chevron {
+  color: var(--brand-teal);
+  transform: translateX(3px);
+}
+
+@media screen and (max-width: 480px) {
+  .wishlist-card__date {
+    display: none;
+  }
 }

@@ -1,0 +1,82 @@
+.item-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 1.75rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media screen and (min-width: 768px) {
+  .item-grid {
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    gap: 2rem 1.5rem;
+  }
+}
+
+.item-grid__cell {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+.item-grid__tile {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  border-radius: 22px;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.item-grid__tile:hover {
+  transform: translateY(-4px) rotate(-1deg);
+}
+
+.item-grid__tile:focus-visible {
+  outline: 3px solid var(--brand-coral);
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item-grid__tile:hover { transform: none; }
+}
+
+/* Smaller boxes in the grid than in the overlay */
+.item-grid__tile .gift-box__box--default-height {
+  min-height: 12rem;
+}
+
+/* ✏ button, top-right of the box (below the bow) */
+.item-grid__edit {
+  position: absolute;
+  top: 3.6rem;
+  right: 0.6rem;
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 2px solid var(--brand-teal);
+  border-radius: 50%;
+  background-color: var(--brand-paper);
+  color: var(--brand-teal);
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--brand-teal);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.item-grid__edit:hover {
+  background-color: var(--brand-note);
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--brand-teal);
+}
+
+.item-grid__edit:focus-visible {
+  outline: 2px solid var(--brand-coral);
+  outline-offset: 2px;
+}

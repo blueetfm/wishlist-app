@@ -1,0 +1,155 @@
+.item-view {
+  display: flex;
+  justify-content: center;
+  font-family: var(--font-body), sans-serif;
+}
+
+/* In the overlay the detail card can use the dialog's width */
+.item-view .wishlist-item-detail {
+  max-width: 100%;
+  overflow: visible;
+}
+
+@media screen and (max-width: 767px) {
+  .item-view .wishlist-item-detail__giftbox {
+    max-width: 260px;
+    margin: 0 auto 1rem;
+  }
+}
+
+.item-view__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  align-self: flex-start;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--brand-teal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.item-view__section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.item-view__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.item-view__danger {
+  color: var(--brand-coral);
+  border-color: var(--brand-coral);
+  box-shadow: 3px 3px 0 var(--brand-coral);
+}
+
+.item-view__status,
+.item-view__notice {
+  font-size: 0.875rem;
+  color: var(--brand-ink-soft);
+}
+
+.item-view__claimed {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.75rem;
+  background-color: rgba(239, 84, 102, 0.1);
+  color: var(--brand-ink);
+  font-size: 0.875rem;
+}
+
+.item-view__claimed--mine {
+  background-color: var(--brand-note);
+}
+
+.item-view__form,
+.item-view__split {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.item-view__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--brand-teal);
+}
+
+.item-view__input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--brand-line);
+  border-radius: 0.75rem;
+  background-color: var(--brand-paper);
+  color: var(--brand-ink);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.item-view__input:focus {
+  outline: none;
+  border-color: var(--brand-teal);
+}
+
+.item-view__inline-form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.item-view__handles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-view__handle {
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background-color: rgba(111, 163, 147, 0.18);
+  color: var(--brand-ink);
+  font-size: 0.8125rem;
+}
+
+.item-view__handle--mine {
+  background-color: var(--brand-sage);
+  color: var(--brand-paper);
+}
+
+.item-view__text-button {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--brand-teal);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.item-view__text-button:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.item-view__error {
+  font-size: 0.8125rem;
+  color: var(--brand-coral);
+}

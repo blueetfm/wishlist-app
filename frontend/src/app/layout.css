@@ -1,18 +1,18 @@
 .app-body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-html,
-body {
-  height: 100%;
-}
-
-@media screen and (min-width: 768px) {
-  html,
-  body {
-    height: 100dvh;
-    overflow-y: auto;
-    overflow-x: hidden;
-  }
+  min-height: 100dvh;
+  background-color: var(--brand-cream);
+  /* Soft colour washes in the logo's palette, over the white gift-box decal
+     (public/pattern.png, a 250px tile), over a faint sticky-note grid */
+  background-image:
+    radial-gradient(48rem 32rem at 8% -10%, rgba(255, 224, 122, 0.45), transparent 60%),
+    radial-gradient(40rem 30rem at 105% 110%, rgba(111, 163, 147, 0.22), transparent 60%),
+    radial-gradient(28rem 22rem at 95% 0%, rgba(239, 84, 102, 0.10), transparent 60%),
+    /* url("/pattern.png"), */
+    linear-gradient(rgba(33, 70, 66, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(33, 70, 66, 0.035) 1px, transparent 1px);
+  background-size: auto, auto, auto, 250px 250px, 32px 32px, 32px 32px;
+  background-attachment: fixed;
+  overflow-x: hidden;
 }

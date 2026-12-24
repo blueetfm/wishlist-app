@@ -2,11 +2,19 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 0.75rem;
-  border: 2px solid #214642;
-  font-weight: 600;
-  transition: all 0.2s ease-in-out;
+  gap: 0.5rem;
+  border-radius: 999px;
+  border: 2px solid var(--brand-teal);
+  font-family: var(--font-body), sans-serif;
+  font-weight: 500;
+  line-height: 1.2;
   cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.stylized-button:focus-visible {
+  outline: 2px solid var(--brand-coral);
+  outline-offset: 3px;
 }
 
 .stylized-button:disabled {
@@ -14,40 +22,56 @@
   opacity: 0.5;
 }
 
+/* Outline: paper fill with a hard offset shadow, like a card on a desk */
 .stylized-button--outline {
-  background-color: transparent;
-  color: #214642;
-  box-shadow: 3px 3px 0px #214642;
+  background-color: var(--brand-paper);
+  color: var(--brand-teal);
+  box-shadow: 3px 3px 0 var(--brand-teal);
 }
 
 .stylized-button--outline:hover {
-  transform: translateY(1px);
-  box-shadow: 2px 2px 0px #214642;
+  background-color: var(--brand-note);
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 var(--brand-teal);
 }
 
+.stylized-button--outline:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--brand-teal);
+}
+
+/* Solid: the main call to action */
 .stylized-button--solid {
-  background-color: #214642;
-  color: #faf9f5;
-  box-shadow: 4px 4px 0px rgba(33, 70, 66, 0.3);
+  background-color: var(--brand-teal);
+  color: var(--brand-paper);
+  box-shadow: 4px 4px 0 var(--brand-note-deep);
 }
 
 .stylized-button--solid:hover {
-  background-color: #2a5752;
+  background-color: var(--brand-teal-hover);
+  transform: translate(1px, 1px);
+  box-shadow: 3px 3px 0 var(--brand-note-deep);
+}
+
+.stylized-button--solid:active {
+  transform: translate(4px, 4px);
+  box-shadow: 0 0 0 var(--brand-note-deep);
 }
 
 .stylized-button--sm {
-  padding: 0.625rem 1.5rem;
-  font-size: 0.875rem;
+  padding: 0.5rem 1.125rem;
+  font-size: 0.8125rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
 
 .stylized-button--default {
-  padding: 0.75rem 1.5rem;
+  padding: 0.8rem 1.75rem;
+  font-size: 1rem;
 }
 
 .stylized-button--lg {
   width: 100%;
-  padding: 1rem 1.5rem;
+  padding: 1rem 1.75rem;
   font-size: 1.125rem;
 }

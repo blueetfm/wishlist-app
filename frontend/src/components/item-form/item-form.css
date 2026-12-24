@@ -1,0 +1,175 @@
+.item-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  font-family: var(--font-body), sans-serif;
+}
+
+.item-form__heading {
+  font-family: var(--font-display), serif;
+  font-weight: 500;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  color: var(--brand-ink);
+}
+
+.item-form__columns {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+@media screen and (min-width: 640px) {
+  .item-form__columns {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+}
+
+.item-form__fields {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.item-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.item-form__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--brand-teal);
+}
+
+.item-form__input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.6rem 0.8rem;
+  border: 2px solid var(--brand-line);
+  border-radius: 0.75rem;
+  background-color: var(--brand-paper);
+  color: var(--brand-ink);
+  font: inherit;
+  font-size: 0.95rem;
+  transition: border-color 0.15s ease;
+}
+
+.item-form__input:focus {
+  outline: none;
+  border-color: var(--brand-teal);
+}
+
+.item-form__textarea {
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.item-form__url-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.item-form__price {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  color: var(--brand-ink);
+}
+
+.item-form__hint {
+  font-size: 0.8125rem;
+  color: var(--brand-ink-soft);
+}
+
+/* ---------- Photo ---------- */
+
+.item-form__photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.item-form__photo-frame {
+  position: relative;
+  width: 10rem;
+  height: 10rem;
+  overflow: hidden;
+  border: 3px solid var(--brand-teal);
+  border-radius: 1rem;
+  background-color: var(--brand-paper);
+}
+
+.item-form__photo-frame .product-image-placeholder {
+  min-height: 0;
+}
+
+.item-form__photo-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.85rem;
+  border: 2px solid var(--brand-teal);
+  border-radius: 999px;
+  background-color: var(--brand-paper);
+  color: var(--brand-teal);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.item-form__photo-button:hover {
+  background-color: var(--brand-note);
+}
+
+.item-form__photo-button:focus-within {
+  outline: 2px solid var(--brand-coral);
+  outline-offset: 2px;
+}
+
+.item-form__photo-button--disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.item-form__link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--brand-ink-soft);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- Footer ---------- */
+
+.item-form__error {
+  font-size: 0.875rem;
+  color: var(--brand-coral);
+}
+
+.item-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.item-form__spin {
+  animation: item-form-spin 0.9s linear infinite;
+}
+
+@keyframes item-form-spin {
+  to { transform: rotate(360deg); }
+}

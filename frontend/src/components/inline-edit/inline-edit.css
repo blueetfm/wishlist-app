@@ -1,0 +1,121 @@
+.inline-edit {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  width: 100%;
+}
+
+.inline-edit--editing {
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.inline-edit__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.inline-edit__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.inline-edit--title .inline-edit__text,
+.inline-edit--title .inline-edit__input {
+  font-family: var(--font-display), serif;
+  font-weight: 500;
+  font-size: clamp(2rem, 6vw, 3rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--brand-ink);
+}
+
+.inline-edit--text .inline-edit__text,
+.inline-edit--text .inline-edit__input {
+  font-family: var(--font-body), sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--brand-ink-soft);
+  white-space: pre-wrap;
+}
+
+.inline-edit__text--placeholder {
+  font-style: italic;
+  opacity: 0.6;
+}
+
+.inline-edit__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.25rem 0.6rem;
+  border: 2px solid var(--brand-teal);
+  border-radius: 0.75rem;
+  background-color: var(--brand-paper);
+  resize: vertical;
+}
+
+.inline-edit__input:focus {
+  outline: none;
+  box-shadow: 3px 3px 0 var(--brand-note-deep);
+}
+
+.inline-edit__buttons {
+  display: flex;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  padding-top: 0.2rem;
+}
+
+/* Round outline icon buttons, matching the ✏ / ✓ circles in the sketch */
+.inline-edit__icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  margin-top: 0.15rem;
+  border: 2px solid var(--brand-teal);
+  border-radius: 50%;
+  background-color: var(--brand-paper);
+  color: var(--brand-teal);
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--brand-teal);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.inline-edit--title .inline-edit__icon-button {
+  margin-top: 0.4rem;
+}
+
+.inline-edit__icon-button:hover {
+  background-color: var(--brand-note);
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--brand-teal);
+}
+
+.inline-edit__icon-button:focus-visible {
+  outline: 2px solid var(--brand-coral);
+  outline-offset: 2px;
+}
+
+.inline-edit__icon-button--confirm {
+  background-color: var(--brand-teal);
+  color: var(--brand-paper);
+}
+
+.inline-edit__icon-button--confirm:hover {
+  background-color: var(--brand-teal-hover);
+}
+
+.inline-edit__icon-button:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.inline-edit__error {
+  font-size: 0.85rem;
+  color: var(--brand-coral);
+}

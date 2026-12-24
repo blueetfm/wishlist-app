@@ -2,39 +2,47 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    background-color: #FAFAFA;
+    background-color: var(--brand-paper);
     border: 6px solid #1D4B47;
     border-radius: 22px;
     box-sizing: border-box;
-    padding: 15px;
-    gap: 10px;
+    padding: 18px;
+}
 
+.item-description__scroll {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
 
 .item-description__title {
-    /* --font-serif comes from Playfair_Display, set as a CSS variable on <body> in layout.tsx */
-    font-family: var(--font-serif), serif;
-    font-weight: bold;
-    color: #1E2423;
-    font-size: 1.5rem; 
+    /* --font-display is Bodoni Moda, set as a CSS variable on <body> in layout.tsx */
+    font-family: var(--font-display), serif;
+    font-weight: 600;
+    color: var(--brand-ink);
+    font-size: 1.5rem;
     line-height: 1.1;
-    letter-spacing: -0.025em; 
+    letter-spacing: -0.015em;
 }
 
 .item-description__description {
-    font-family: var(--font-serif), serif;
-    color: #565b5a;
-    font-size: 1rem; 
-    line-height: 1.1;
-    letter-spacing: -0.025em; 
+    font-family: var(--font-body), sans-serif;
+    color: var(--brand-ink-soft);
+    font-size: 0.95rem;
+    line-height: 1.45;
 }
 
 .item-description__price {
-    font-family: var(--font-serif), serif;
-    color: #000000;
-    font-size: 1rem; 
-    line-height: 1.1;
-    letter-spacing: -0.025em; 
+    align-self: flex-start;
+    font-family: var(--font-body), sans-serif;
+    font-weight: 600;
+    color: var(--brand-ink);
+    font-size: 0.95rem;
+    line-height: 1;
+    padding: 0.4rem 0.75rem;
+    border-radius: 999px;
+    background-color: var(--brand-note);
+    font-variant-numeric: tabular-nums;
 }
 
 @media screen and (min-width: 768px) {
@@ -51,11 +59,33 @@
         border-left: none;
         border-top-left-radius: 0;
         border-bottom-left-radius: 0;
-        /* Let flex stretch (set on .wishlist-item-detail__row) size this to match
-           the giftbox's height; min-height: 0 lets overflow scroll instead of growing. */
+        /* Cap the panel to the giftbox's height; .item-description__scroll scrolls the rest.
+           contain: size stops this panel's content from counting towards the
+           row's height, so the row is only as tall as the giftbox; the row's
+           align-items: stretch then sizes the panel to that height. */
+        contain: size;
+        overflow: hidden;
+
+        /* Small outer padding keeps the scrollbar clear of the rounded right corners;
+           the rest of the spacing lives on .item-description__scroll.
+           Left: 20px for the part tucked under the giftbox. */
+        padding: 9px 6px 9px 20px;
+    }
+
+    .item-description__scroll {
+        flex: 1 1 auto;
         min-height: 0;
         overflow-y: auto;
+        overscroll-behavior: contain; /* don't scroll the page when the panel hits its end */
+        padding: 6px 9px 6px 15px;
 
-        padding: 15px 15px 15px 35px; /* add 20px for the left padding on desktop */
+        scrollbar-width: thin;
+        scrollbar-color: var(--brand-teal) transparent;
+    }
+
+    /* Children keep their natural height and overflow (so the panel scrolls)
+       instead of being squashed to fit the capped column. */
+    .item-description__scroll > * {
+        flex-shrink: 0;
     }
 }

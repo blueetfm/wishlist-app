@@ -13,7 +13,7 @@
 .gift-box__box {
   position: relative;
   width: 100%;
-  background-color: #fafafa;
+  background-color: var(--brand-paper);
   border: 6px solid #1d4b47;
   border-radius: 22px;
   /* padding: 1.25rem; */
@@ -24,4 +24,39 @@
 
 .gift-box__box--default-height {
   min-height: 260px;
+}
+
+/* ---------- Corner sash ("Claimed" / "Split") ---------- */
+
+/* A strip rotated -45deg across the top-left corner. */
+.gift-box__banner {
+  position: absolute;
+  top: 26px;
+  left: -52px;
+  z-index: 5;
+  width: 190px;
+  padding: 0.3rem 0;
+  transform: rotate(-45deg);
+  text-align: center;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--brand-paper);
+  /* Stitched edges */
+  border-top: 2px dashed rgba(255, 253, 248, 0.55);
+  border-bottom: 2px dashed rgba(255, 253, 248, 0.55);
+  box-shadow: 0 2px 0 rgba(30, 36, 35, 0.18);
+  pointer-events: none;
+  user-select: none;
+}
+
+.gift-box__banner--claimed {
+  background-color: var(--brand-coral);
+}
+
+.gift-box__banner--split {
+  background-color: var(--brand-sage);
 }

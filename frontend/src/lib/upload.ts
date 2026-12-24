@@ -8,8 +8,8 @@ export class UploadError extends Error {}
 
 /**
  * Uploads a user-selected product photo to the `item-images` Supabase Storage
- * bucket under a per-user path (bucket RLS should restrict writes to
- * `auth.uid() = <userId>`) and returns its public URL.
+ * bucket under a per-user path 
+ * bucket RLS restricts writes to `auth.uid() = <userId>`) and returns its public URL.
  */
 export async function uploadItemImage(file: File, userId: string): Promise<string> {
   if (!ALLOWED_MIME_TYPES.includes(file.type)) {
