@@ -29,6 +29,10 @@ type Comment struct {
 	// AuthorID is nil when the author's account was deleted (author_id is
 	// ON DELETE SET NULL, so their comments and the replies under them stay).
 	AuthorID   *string `json:"author_id"`
+	AuthorName *string `json:"author_name"`
+	// author's username from public.profiles. Only set by the service.listThread
+	// is nil in all other functoins, as this field is just not scanned
+
 	WishlistID *string `json:"wishlist_id"`
 	ItemID     *string `json:"item_id"`
 	ParentID   *string `json:"parent_id"`
@@ -41,6 +45,7 @@ type Comment struct {
 
 // CreateCommentRequest is the payload for POST /api/v1/comments. Exactly one
 // of WishlistID or ItemID must be set.
+// authorID and authorname not included as these must be fetched from the auth middleware
 type CreateCommentRequest struct {
 	WishlistID *string `json:"wishlistId"`
 	ItemID     *string `json:"itemId"`
@@ -61,8 +66,9 @@ type UpdateCommentRequest struct {
 type CommentTree struct {
 	ID      string `json:"id"`
 	Content string `json:"content"`
-	// AuthorID is nil when the comment is anonymous or deleted, or its
-	// author's account was deleted.
+
+	// name and id nil when comment is anonymous or deleted, or author deleted acc
+	AuthorName  *string   `json:"author_name"`
 	AuthorID    *string   `json:"author_id"`
 	IsAnonymous bool      `json:"is_anonymous"`
 	CreatedAt   time.Time `json:"created_at"`

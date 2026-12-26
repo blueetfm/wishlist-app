@@ -20,11 +20,12 @@ func NewService(pool db.Pool) *Service {
 	return &Service{pool: pool}
 }
 
-// tombstoneContent is the content of a deleted comment that still has
-// replies.
+// tombstoneContent is the content of a deleted comment that still has replies.
 const tombstoneContent = ""
 
-const commentColumns = `id, wishlist_id, item_id, parent_id, author_id, content, created_at, is_anonymous`
+// include table name before each field as listThread pulls in rows from `profiles` table as well
+// do not use with table alias else will fail.
+const commentColumns = `comments.id, comments.wishlist_id, comments.item_id, comments.parent_id, comments.author_id, comments.content, comments.created_at, comments.is_anonymous`
 
 func scanComment(row pgx.Row) (Comment, error) {
 	var c Comment
@@ -32,9 +33,9 @@ func scanComment(row pgx.Row) (Comment, error) {
 	return c, err
 }
 
-// buildCommentForest nests replies under their parent comment (to any depth),
-// returning only the top-level (ParentID == nil) comments as tree roots.
-// viewerID (the requesting user) decides IsMine on each node.
+// buildCommentForest sorts comments into either A) top-level comments (rootComments slice/array)
+// or B) replies (childrenOf map)
+// each root comment calls buildCommentNode
 // https://vikkrraant.medium.com/the-anatomy-of-reddit-style-comments-a-weekend-engineering-dive-6b52cd80139d
 func buildCommentForest(comments []Comment, viewerID string) []CommentTree {
 	childrenOf := make(map[string][]Comment) // Key: ParentID (string), Value: slice of child Comments
@@ -59,7 +60,8 @@ func buildCommentForest(comments []Comment, viewerID string) []CommentTree {
 	return forest
 }
 
-// buildCommentNode recursively attaches comment's descendants as Children.
+// buildCommentNode recursively turns a comment into a CommentTree by
+// attaching comment's descendants as Children.
 // The author is only exposed for comments that are neither anonymous nor
 // deleted.
 func buildCommentNode(comment Comment, childrenOf map[string][]Comment, viewerID string) CommentTree {
@@ -75,6 +77,7 @@ func buildCommentNode(comment Comment, childrenOf map[string][]Comment, viewerID
 	}
 	if !isDeleted && !comment.IsAnonymous {
 		node.AuthorID = comment.AuthorID // nil if the author's account was deleted
+		node.AuthorName = comment.AuthorName
 	}
 
 	// fetch children for the current comment ID
@@ -161,20 +164,28 @@ func (s *Service) ListByItemID(ctx context.Context, itemID, viewerID string) ([]
 // wishlistOrItemId is a column name inserted into the SQL text, so it must
 // be a trusted constant, never user input.
 func (s *Service) listThread(ctx context.Context, wishlistOrItemId, id, viewerID string) ([]CommentTree, error) {
+	// 1. obtain all comments from this wishlist or item and fetch the author username
+	// LEFT JOIN as, recall that author_id is ON DELETE SET NULL
+	// when author_id is NULL, we still want to see their comments
 	rows, err := s.pool.Query(ctx, `
-		SELECT `+commentColumns+`
+		SELECT `+commentColumns+`, p.username
 		FROM comments
-		WHERE `+wishlistOrItemId+` = $1
-		ORDER BY created_at ASC
+		LEFT JOIN public.profiles p 
+		ON p.id = comments.author_id
+		WHERE comments.`+wishlistOrItemId+` = $1
+		ORDER BY comments.created_at ASC
 	`, id)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
+	// 2. build comment structs
 	var comments []Comment
 	for rows.Next() {
-		c, err := scanComment(rows)
+		var c Comment
+		err := rows.Scan(&c.ID, &c.WishlistID, &c.ItemID, &c.ParentID, &c.AuthorID, &c.Content, &c.CreatedAt, &c.IsAnonymous, &c.AuthorName)
+
 		if err != nil {
 			return nil, err
 		}

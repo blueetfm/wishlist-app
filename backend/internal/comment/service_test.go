@@ -17,6 +17,10 @@ var commentRowColumns = []string{
 	"id", "wishlist_id", "item_id", "parent_id", "author_id", "content", "created_at", "is_anonymous",
 }
 
+// listedCommentRowColumns is what listThread selects: the comment columns plus
+// the author's username from the LEFT JOIN on profiles.
+var listedCommentRowColumns = append(append([]string{}, commentRowColumns...), "username")
+
 // ptr returns a pointer to s, for nullable columns such as author_id.
 func ptr(s string) *string { return &s }
 
@@ -103,11 +107,11 @@ func Test_ListByWishlistID(t *testing.T) {
 	now := time.Now()
 	wishlistID := "wl-1"
 	parentID := "c-1"
-	mock.ExpectQuery(`FROM comments WHERE wishlist_id = \$1`).
+	mock.ExpectQuery(`LEFT JOIN public\.profiles p ON p\.id = comments\.author_id WHERE comments\.wishlist_id = \$1`).
 		WithArgs("wl-1").
-		WillReturnRows(pgxmock.NewRows(commentRowColumns).
-			AddRow("c-1", &wishlistID, (*string)(nil), (*string)(nil), ptr("u-1"), "hi", now, false).
-			AddRow("c-2", &wishlistID, (*string)(nil), &parentID, ptr("u-2"), "reply", now, false))
+		WillReturnRows(pgxmock.NewRows(listedCommentRowColumns).
+			AddRow("c-1", &wishlistID, (*string)(nil), (*string)(nil), ptr("u-1"), "hi", now, false, ptr("ada")).
+			AddRow("c-2", &wishlistID, (*string)(nil), &parentID, ptr("u-2"), "reply", now, false, ptr("bob")))
 
 	got, err := svc.ListByWishlistID(context.Background(), "wl-1", "u-1")
 
@@ -116,6 +120,8 @@ func Test_ListByWishlistID(t *testing.T) {
 	assert.Equal(t, "c-1", got[0].ID)
 	require.Len(t, got[0].Children, 1)
 	assert.Equal(t, "c-2", got[0].Children[0].ID)
+	require.NotNil(t, got[0].AuthorName, "the username from the join is passed through")
+	assert.Equal(t, "ada", *got[0].AuthorName)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -129,11 +135,11 @@ func Test_ListByItemID(t *testing.T) {
 	now := time.Now()
 	itemID := "i-1"
 	parentID := "c-1"
-	mock.ExpectQuery(`FROM comments WHERE item_id = \$1`).
+	mock.ExpectQuery(`LEFT JOIN public\.profiles p ON p\.id = comments\.author_id WHERE comments\.item_id = \$1`).
 		WithArgs("i-1").
-		WillReturnRows(pgxmock.NewRows(commentRowColumns).
-			AddRow("c-1", (*string)(nil), &itemID, (*string)(nil), ptr("u-1"), "hi", now, false).
-			AddRow("c-2", (*string)(nil), &itemID, &parentID, ptr("u-2"), "reply", now, false))
+		WillReturnRows(pgxmock.NewRows(listedCommentRowColumns).
+			AddRow("c-1", (*string)(nil), &itemID, (*string)(nil), ptr("u-1"), "hi", now, false, ptr("ada")).
+			AddRow("c-2", (*string)(nil), &itemID, &parentID, ptr("u-2"), "reply", now, false, (*string)(nil)))
 
 	got, err := svc.ListByItemID(context.Background(), "i-1", "u-1")
 
@@ -490,6 +496,58 @@ func Test_BuildCommentForest_Anonymous(t *testing.T) {
 	asAuthor := buildCommentForest(comments, "u-2")
 	assert.Nil(t, asAuthor[1].AuthorID, "author id is never sent for anonymous comments")
 	assert.True(t, asAuthor[1].IsMine)
+}
+
+// Test that the author's username is shown for named comments but never for
+// anonymous or deleted ones, even though the join returned it
+func Test_BuildCommentForest_AuthorName(t *testing.T) {
+	t.Parallel()
+
+	u1, u2, u3 := "u-1", "u-2", "u-3"
+	comments := []Comment{
+		{ID: "c-1", AuthorID: &u1, AuthorName: ptr("ada"), Content: "named"},
+		{ID: "c-2", AuthorID: &u2, AuthorName: ptr("bob"), Content: "secret", IsAnonymous: true},
+		{ID: "c-3", AuthorID: &u3, AuthorName: ptr("cat"), Content: tombstoneContent},
+		{ID: "c-4", AuthorID: &u1, AuthorName: nil, Content: "no username chosen yet"},
+	}
+
+	got := buildCommentForest(comments, "u-viewer")
+	require.Len(t, got, 4)
+
+	require.NotNil(t, got[0].AuthorName)
+	assert.Equal(t, "ada", *got[0].AuthorName, "named comments show the username")
+	assert.Nil(t, got[1].AuthorName, "anonymous comments never reveal the username")
+	assert.Nil(t, got[2].AuthorName, "deleted comments never reveal the username")
+	assert.Nil(t, got[3].AuthorName, "no username yet stays nil")
+}
+
+// Test that a comment from a deleted account (author_id and username both NULL
+// after the LEFT JOIN) is still listed, with its reply nested under it
+func Test_ListByWishlistID_DeletedAccount(t *testing.T) {
+	t.Parallel()
+
+	mock := newMockPool(t)
+	svc := NewService(mock)
+
+	now := time.Now()
+	wishlistID := "wl-1"
+	parentID := "c-1"
+	mock.ExpectQuery(`WHERE comments\.wishlist_id = \$1`).
+		WithArgs("wl-1").
+		WillReturnRows(pgxmock.NewRows(listedCommentRowColumns).
+			AddRow("c-1", &wishlistID, (*string)(nil), (*string)(nil), (*string)(nil), "from a deleted account", now, false, (*string)(nil)).
+			AddRow("c-2", &wishlistID, (*string)(nil), &parentID, ptr("u-2"), "reply", now, false, ptr("bob")))
+
+	got, err := svc.ListByWishlistID(context.Background(), "wl-1", "u-2")
+
+	require.NoError(t, err)
+	require.Len(t, got, 1, "the deleted account's comment is kept")
+	assert.Nil(t, got[0].AuthorID)
+	assert.Nil(t, got[0].AuthorName)
+	require.Len(t, got[0].Children, 1, "and so is the reply under it")
+	require.NotNil(t, got[0].Children[0].AuthorName)
+	assert.Equal(t, "bob", *got[0].Children[0].AuthorName)
+	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
 // Test that a comment whose author's account was deleted (author_id set to
