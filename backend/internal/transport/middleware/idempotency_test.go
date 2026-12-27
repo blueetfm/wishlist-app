@@ -23,6 +23,7 @@ type stubStore struct {
 	existing *idempotency.Record // when set, Reserve returns it as already used
 	canTake  bool                // whether TakeOver succeeds
 
+	reserved  bool
 	tookOver  bool
 	completed *int   // status passed to Complete
 	body      string // body passed to Complete
@@ -34,6 +35,7 @@ type stubStore struct {
 
 // Fake functions for stubStore
 func (f *stubStore) Reserve(_ context.Context, userID, key, method, path, hash string) (*idempotency.Record, bool, error) {
+	f.reserved = true
 	if f.existing != nil {
 		return f.existing, false, nil
 	}
@@ -232,4 +234,23 @@ func Test_Idempotency_StaleLock_TakesOver(t *testing.T) {
 	assert.Equal(t, 201, rec.Code)
 	require.NotNil(t, store.completed)
 	assert.Equal(t, 201, *store.completed)
+}
+
+// Test that a body over the LimitBody cap is rejected with 413 before a key
+// is reserved or the handler runs
+func Test_Idempotency_BodyTooLarge(t *testing.T) {
+	t.Parallel()
+
+	store := &stubStore{}
+	r := idempotentRequest(context.Background(), `{"title":"far too long"}`)
+	rec := httptest.NewRecorder()
+	r.Body = http.MaxBytesReader(rec, r.Body, 5)
+
+	handlerRan := false
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handlerRan = true })
+	RequireIdempotencyKey(store)(h).ServeHTTP(rec, r)
+
+	assert.Equal(t, http.StatusRequestEntityTooLarge, rec.Code)
+	assert.False(t, store.reserved, "no key should be reserved")
+	assert.False(t, handlerRan, "handler should not run")
 }

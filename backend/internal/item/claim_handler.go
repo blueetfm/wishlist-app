@@ -44,7 +44,7 @@ func (h *ClaimHandler) Post(w http.ResponseWriter, r *http.Request) {
 
 	var req ClaimRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && err != io.EOF {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid request body")
+		httpx.WriteDecodeError(w, err)
 		return
 	}
 

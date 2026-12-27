@@ -16,7 +16,9 @@ import (
 	"github.com/blueetfm/wishlist-app/backend/internal/httpx"
 	"github.com/blueetfm/wishlist-app/backend/internal/idempotency"
 	"github.com/blueetfm/wishlist-app/backend/internal/item"
+	"github.com/blueetfm/wishlist-app/backend/internal/profile"
 	"github.com/blueetfm/wishlist-app/backend/internal/share"
+	"github.com/blueetfm/wishlist-app/backend/internal/transport/middleware"
 	"github.com/blueetfm/wishlist-app/backend/internal/transport/routes"
 	"github.com/blueetfm/wishlist-app/backend/internal/wishlist"
 )
@@ -40,12 +42,14 @@ func main() {
 		log.Fatalf("failed to load JWKS from %s: %v", cfg.SupabaseJWKSURL, err)
 	}
 
+	profileService := profile.NewService(pool)
 	wishlistService := wishlist.NewService(pool)
 	splitService := item.NewSplitService(pool)
 	claimService := item.NewClaimService(pool)
 	itemService := item.NewService(pool, claimService, splitService)
 
 	deps := routes.Dependencies{
+		ProfileService:     profileService,
 		WishlistService:    wishlistService,
 		ItemService:        itemService,
 		ClaimService:       claimService,
@@ -69,9 +73,13 @@ func main() {
 		AllowCredentials: true,
 	})
 
+	// wrap the handler in body-limiting middleware
+	limitMiddleware := middleware.LimitBody(middleware.MaxRequestBodyBytes)
+	handler := limitMiddleware(mux)
+
 	srv := &http.Server{
 		Addr:         ":" + cfg.Port,
-		Handler:      corsHandler.Handler(mux),
+		Handler: 	  corsHandler.Handler(handler),
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 15 * time.Second,
 		IdleTimeout:  60 * time.Second,

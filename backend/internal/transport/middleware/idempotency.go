@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -56,6 +57,12 @@ func RequireIdempotencyKey(svc idempotencyStore) func(http.Handler) http.Handler
 
 			body, err := io.ReadAll(r.Body)
 			if err != nil {
+				// Over the LimitBody cap: say so, rather than a vague 400
+				var tooLarge *http.MaxBytesError
+				if errors.As(err, &tooLarge) {
+					writeIdempotencyError(w, http.StatusRequestEntityTooLarge, "request body too large")
+					return
+				}
 				writeIdempotencyError(w, http.StatusBadRequest, "failed to read request body")
 				return
 			}

@@ -43,7 +43,7 @@ func (h *SplitHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	var req SplitInterestRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid request body")
+		httpx.WriteDecodeError(w, err)
 		return
 	}
 	// trim before validating, so the value checked is the value stored

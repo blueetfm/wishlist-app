@@ -28,7 +28,20 @@ func WriteError(w http.ResponseWriter, status int, message string) {
 	WriteJSON(w, status, errorResponse{Error: message})
 }
 
+// WriteDecodeError writes the response for a request body that couldn't be
+// read or decoded: 413 if it was over the size limit set by
+// middleware.LimitBody, else 400 client error
+func WriteDecodeError(w http.ResponseWriter, err error) {
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		WriteError(w, http.StatusRequestEntityTooLarge, "request body too large")
+		return
+	}
+	WriteError(w, http.StatusBadRequest, "invalid request body")
+}
+
 // WriteServiceError maps known service-layer sentinel errors to HTTP status codes.
+// any other error is returned as 500 server error
 func WriteServiceError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, apperr.ErrNotFound):
