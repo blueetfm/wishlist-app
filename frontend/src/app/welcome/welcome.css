@@ -1,0 +1,170 @@
+/* Choose-a-username page: laid out like not-found, with item-form's input look. */
+
+.welcome {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 600px;
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.25rem 3rem;
+}
+
+@media screen and (min-width: 768px) {
+  .welcome {
+    height: 100%;
+    min-height: 0;
+    padding: 0 2rem;
+    justify-content: center;
+  }
+}
+
+.welcome__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1rem, 3vh, 1.75rem);
+  flex-grow: 1;
+  text-align: center;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 26rem;
+}
+
+.welcome__box-wrapper {
+  position: relative;
+  width: 9rem;
+  transform: rotate(2deg);
+  transition: transform 0.3s ease-in-out;
+}
+
+.welcome__box-wrapper:hover {
+  transform: rotate(0deg);
+}
+
+.welcome__sparkle {
+  position: absolute;
+  z-index: 2;
+}
+
+.welcome__sparkle--a { top: 0.75rem; left: -1.5rem; }
+.welcome__sparkle--b { bottom: 0.25rem; right: -1.25rem; animation-delay: -2s; }
+
+.welcome__box {
+  min-height: 110px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.welcome__box-text {
+  font-family: var(--font-display), serif;
+  font-size: 3.25rem;
+  font-style: italic;
+  color: var(--brand-coral);
+}
+
+.welcome__heading {
+  font-family: var(--font-display), serif;
+  font-weight: 500;
+  font-size: 2.25rem;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: var(--brand-ink);
+}
+
+@media screen and (min-width: 768px) {
+  .welcome__heading {
+    font-size: clamp(2.5rem, 3.5vw, 3rem);
+  }
+}
+
+.welcome__heading-italic {
+  font-style: italic;
+  color: var(--brand-teal);
+}
+
+.welcome__subtext {
+  color: var(--brand-ink-soft);
+  font-size: 1rem;
+}
+
+.welcome__form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+  text-align: left;
+}
+
+.welcome__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--brand-teal);
+}
+
+/* The @ sits inside the field's border, so it reads as part of the input. */
+.welcome__input-row {
+  display: flex;
+  align-items: center;
+  border: 2px solid var(--brand-line);
+  border-radius: 0.75rem;
+  background-color: var(--brand-paper);
+  transition: border-color 0.15s ease;
+}
+
+.welcome__input-row:focus-within {
+  border-color: var(--brand-teal);
+}
+
+.welcome__input-row:has(.welcome__input[aria-invalid="true"]) {
+  border-color: var(--brand-coral);
+}
+
+.welcome__at {
+  padding-left: 0.8rem;
+  color: var(--brand-ink-soft);
+  font-size: 1rem;
+}
+
+.welcome__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.65rem 0.8rem 0.65rem 0.2rem;
+  border: none;
+  background: transparent;
+  color: var(--brand-ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.welcome__input:focus {
+  outline: none;
+}
+
+.welcome__input:disabled {
+  opacity: 0.6;
+}
+
+.welcome__hint,
+.welcome__error {
+  min-height: 1.25rem;
+  font-size: 0.8125rem;
+}
+
+.welcome__hint {
+  color: var(--brand-ink-soft);
+}
+
+.welcome__error {
+  color: var(--brand-coral);
+}
+
+.welcome__form > button {
+  margin-top: 0.75rem;
+  align-self: center;
+}

@@ -11,6 +11,7 @@ import (
 	"github.com/blueetfm/wishlist-app/backend/internal/httpx"
 	"github.com/blueetfm/wishlist-app/backend/internal/idempotency"
 	"github.com/blueetfm/wishlist-app/backend/internal/item"
+	"github.com/blueetfm/wishlist-app/backend/internal/profile"
 	"github.com/blueetfm/wishlist-app/backend/internal/share"
 	"github.com/blueetfm/wishlist-app/backend/internal/transport/middleware"
 	"github.com/blueetfm/wishlist-app/backend/internal/wishlist"
@@ -18,6 +19,7 @@ import (
 
 // Dependencies holds everything the router needs to construct handlers and middleware
 type Dependencies struct {
+	ProfileService     *profile.Service
 	WishlistService    *wishlist.Service
 	ItemService        *item.Service
 	ClaimService       *item.ClaimService
@@ -57,6 +59,7 @@ func NewRouter(deps Dependencies) *http.ServeMux {
 	// e. public share links, per IP: no login, so no user id to limit by
 	guestLimit := middleware.NewRateLimiter(time.Second, 30).RateLimitByIP(deps.TrustedIPHeader) // ~60/min
 
+	profileHandler := profile.NewHandler(deps.ProfileService)
 	wishlistHandler := wishlist.NewHandler(deps.WishlistService)
 	itemHandler := item.NewHandler(deps.ItemService, deps.WishlistService)
 	claimHandler := item.NewClaimHandler(deps.ClaimService, deps.ItemService, deps.WishlistService)
@@ -64,6 +67,10 @@ func NewRouter(deps Dependencies) *http.ServeMux {
 	commentHandler := comment.NewHandler(deps.CommentService, deps.ItemService, deps.WishlistService)
 	embedHandler := embed.NewHandler(deps.EmbedService)
 	shareHandler := share.NewHandler(deps.ShareService)
+
+	// Profile services
+	mux.Handle("GET /api/v1/me/profile", auth(readLimit(http.HandlerFunc(profileHandler.Get))))
+	mux.Handle("PUT /api/v1/me/profile", auth(writeLimit(http.HandlerFunc(profileHandler.Update))))
 
 	// 1. Wishlist services
 	mux.Handle("POST /api/v1/wishlists", auth(writeLimit(idempotent(http.HandlerFunc(wishlistHandler.Create)))))

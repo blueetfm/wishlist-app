@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -38,10 +37,24 @@ func RequireAuth(k keyfunc.Keyfunc) func(http.Handler) http.Handler {
 				return
 			}
 
-			ctx := context.WithValue(r.Context(), userIDContextKey, sub)
+			ctx := WithUser(r.Context(), sub, isAnonymousClaim(token.Claims))
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// isAnonymousClaim reads Supabase's "is_anonymous" claim: true for users
+// created by anonymous sign-in (guests). A missing or non-boolean claim
+// counts as not anonymous. jwt.Parse decodes claims into jwt.MapClaims (a
+// map[string]any), so this uses the two-value type assertions that return
+// false instead of panicking.
+func isAnonymousClaim(claims jwt.Claims) bool {
+	mapClaims, ok := claims.(jwt.MapClaims)
+	if !ok {
+		return false
+	}
+	anon, ok := mapClaims["is_anonymous"].(bool)
+	return ok && anon
 }
 
 func writeUnauthorized(w http.ResponseWriter, message string) {
@@ -76,7 +89,7 @@ func OptionalAuth(k keyfunc.Keyfunc) func(http.Handler) http.Handler {
 				return
 			}
 
-			ctx := context.WithValue(r.Context(), userIDContextKey, sub)
+			ctx := WithUser(r.Context(), sub, isAnonymousClaim(token.Claims))
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}

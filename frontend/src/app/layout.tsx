@@ -4,6 +4,7 @@ import "./globals.css";
 import "./layout.css";
 import { BasicPage } from "@/components/basic-page/basic-page";
 import { AuthProvider } from "@/hooks/Auth";
+import { UsernameGate } from "@/components/username-gate/username-gate";
 
 // Display face: a high-contrast Didone, to echo the "wish list" wordmark in the logo.
 const bodoniModa = Bodoni_Moda({
@@ -36,6 +37,7 @@ export default function RootLayout({
       <body className={`app-body ${bodoniModa.variable} ${jost.variable}`}>
         <AuthProvider>
           <BasicPage>
+            <UsernameGate />
             {children}
           </BasicPage>
         </AuthProvider>
