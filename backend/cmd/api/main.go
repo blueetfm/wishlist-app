@@ -4,6 +4,8 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/MicahParks/keyfunc/v3"
@@ -22,6 +24,10 @@ import (
 	"github.com/blueetfm/wishlist-app/backend/internal/transport/routes"
 	"github.com/blueetfm/wishlist-app/backend/internal/wishlist"
 )
+
+// shutdownTimeout is how long to wait for running requests on shutdown.
+// Longer than handlerTimeout (30s), so detached idempotent handlers can finish and save their result.
+const shutdownTimeout = 35 * time.Second
 
 func main() {
 	cfg, err := config.LoadConfig()
@@ -85,8 +91,40 @@ func main() {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	log.Printf("wishlist-api listening on :%s", cfg.Port)
-	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-		log.Fatalf("server failed: %v", err)
+	// Graceful shutdown on SIGINT (Ctrl+C) or SIGTERM (host stopping/redeploying)
+	// 1. Create a context the Go runtime cancels when either signal arrives (instead of killing the process)
+	// stop() undoes this, so signals go back to killing the process
+	sigtermCtx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	// 2. Run the server in its own goroutine, so main goroutine can carry on to wait for the signal
+	// ListenAndServe blocks until srv.Shutdown is called, then returns http.ErrServerClosed
+	go func() {
+		log.Printf("wishlist-api listening on :%s", cfg.Port)
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("server failed: %v", err)
+		}
+	}()
+
+	// 3. Block main until a signal arrives
+	// <-ch reads from channel `ch` and is used to wait for the channels
+	// Done() returns a channel that's closed when sigtermCtx is cancelled
+	// essentially, this waits until the channel in sigtermCtx is closed
+	<-sigtermCtx.Done()
+
+	// Restore default signal behaviour, so a second Ctrl+C forces an immediate exit
+	stop()
+	log.Println("Shutting down gracefully...")
+
+	// 4. Give running requests a deadline to finish
+	shutdownCtx, cancel := context.WithTimeout(ctx, shutdownTimeout)
+	defer cancel()
+
+	// 5. Stop accepting connections and wait for running requests to finish (or the deadline to pass)
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("shutdown did not finish cleanly: %v", err)
 	}
+
+	// 6. main returns: deferred calls run (cancel, stop, pool.Close), then the process exits
+	log.Println("Server stopped")
 }
